@@ -131,7 +131,7 @@ input,textarea{font:16px Archivo,sans-serif;width:100%;border:1px solid var(--li
 <div class="row" style="margin-top:8px"><button class="b b2 sm" id="bRestore">Restaurar</button></div>
 </div>
 </section>
-<p class="note" style="text-align:center;margin-top:24px">Pedal · versão 5</p>
+<p class="note" style="text-align:center;margin-top:24px">Pedal · versão 6</p>
 <div class="toast" id="toast" hidden></div>
 </main>
 
@@ -175,7 +175,8 @@ let ses=null,sim=null,dev=null,gotData=false,armed=true;
 const prev={dist:null,kcal:null};
 function newSes(){return{sec:0,dist:0,kj:0,kcalBike:0,hasK:false,hasD:false,running:false,started:false,cadSum:0,spdSum:0,n:0,maxPow:0,hitT:false,hitK:false,test:!!sim}}
 ses=newSes();
-const kcalNow=()=>ses.hasK?ses.kcalBike:ses.kj; // ~1 kcal por kJ de trabalho na bike
+// Calorias pela potência (~1 kcal por kJ de trabalho). O painel da ZU250 exagera; só usa o painel se não houver potência.
+const kcalNow=()=>ses.kj>0||!ses.hasK?ses.kj:ses.kcalBike;
 const daily=()=>db.goals.mode==='dia';
 const base=()=>{if(!daily())return{sec:0,k:0};const t=ds(new Date());return db.sessions.filter(x=>x.date===t).reduce((a,x)=>({sec:a.sec+x.sec,k:a.k+x.kcal}),{sec:0,k:0})};
 const tot=()=>{const b=base();return{sec:b.sec+ses.sec,k:b.k+kcalNow(),b}};
@@ -307,7 +308,7 @@ $('sum').innerHTML=`<div class="card"><h2 style="margin-top:0">${beat?(dd?'Meta 
 ${dayTxt}${cmp?`<p>${esc(cmp)}</p>`:''}
 ${beat?`<p>Próximo desafio: <b>${nMin} min</b> e <b>${nK} kcal</b>.</p><button class="b sm" id="bUp" style="margin-top:8px">Aceitar nova meta</button>`:(dd?'':`<p class="lab">Meta: ${g.min} min e ${g.kcal} kcal.</p>`)}
 <h2>Isso equivale a</h2><div class="foods">${FOODS.map(f=>`<div class="fr"><span>${esc(f.n)}</span><b>${nf(Math.round(k/f.k*10)/10,1)}</b></div>`).join('')}</div>
-<p class="note">Valores médios aproximados, só para ter noção. As calorias da bike também são estimativa.</p></div>`;
+<p class="note">Valores médios aproximados, só para ter noção. As calorias são calculadas pela potência da bike e também são estimativa.</p></div>`;
 $('sum').hidden=false;
 if(beat)$('bUp').onclick=()=>{db.goals={...db.goals,min:nMin,kcal:nK};save();renderMetas();renderLive();toast('Nova meta salva')};
 ses=newSes();armed=false;prev.dist=prev.kcal=null;$('bStart').textContent='Começar';$('bEnd').disabled=true;
@@ -363,7 +364,7 @@ $('mTreino').onclick=()=>setMode('treino');$('mDia').onclick=()=>setMode('dia');
 const RAW=[['speed','Velocidade',v=>nf(v,1)+' km/h'],['cad','Cadência',v=>nf(v)+' pedaladas/min'],['dist','Distância no painel',v=>nf(v/1000,2)+' km'],['res','Nível de carga',v=>nf(v,v%1?1:0)],['pow','Potência',v=>nf(v)+' W'],['kcal','Calorias no painel',v=>nf(v)+' kcal'],['kcalH','Calorias por hora',v=>nf(v)+' kcal/h'],['kcalM','Calorias por minuto',v=>nf(v)+' kcal/min'],['hr','Batimentos',v=>nf(v)+' bpm'],['met','MET (intensidade)',v=>nf(v,1)],['el','Tempo no painel',v=>clock(v)]];
 function renderRaw(){const has=RAW.filter(([k])=>raw[k]!=null);if(!has.length&&!('ctrl' in caps))return;
 const cp=('ctrl' in caps)?`<div class="fr"><span>A bike deixa o app mudar a carga?</span><b>${caps.ctrl===null?'não informou':caps.ctrl?'sim':'não'}</b></div>`+(caps.max!=null?`<div class="fr"><span>Faixa de carga</span><b>${nf(caps.min,caps.min%1?1:0)} a ${nf(caps.max,caps.max%1?1:0)}</b></div>`:''):'';
-$('rawList').innerHTML=cp+has.map(([k,n,f])=>`<div class="fr"><span>${n}</span><b>${esc(f(raw[k]))}</b></div>`).join('')+`<div class="fr"><span>Calorias do treino contadas pela bike</span><b>${ses.hasK?nf(ses.kcalBike):'—'}</b></div><div class="fr"><span>Calorias do treino pela potência</span><b>${nf(ses.kj)}</b></div><p class="note">O app usa as calorias da bike quando ela envia; se não, calcula pela potência.</p>`}
+$('rawList').innerHTML=cp+has.map(([k,n,f])=>`<div class="fr"><span>${n}</span><b>${esc(f(raw[k]))}</b></div>`).join('')+`<div class="fr"><span>Calorias do treino contadas pela bike</span><b>${ses.hasK?nf(ses.kcalBike):'—'}</b></div><div class="fr"><span>Calorias do treino pela potência</span><b>${nf(ses.kj)}</b></div><p class="note">O app calcula as calorias pela potência, porque o número do painel da bike sai exagerado. Só usa o painel se a bike não enviar a potência.</p>`}
 $('gMin').addEventListener('change',setG);$('gKcal').addEventListener('change',setG);
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(db));toast('Backup copiado')}catch(e){toast('Não deu para copiar neste navegador')}};
 $('bRestore').onclick=()=>{try{const s=JSON.parse($('restore').value);if(!Array.isArray(s.sessions))throw 0;db={sessions:s.sessions,goals:Object.assign({min:30,kcal:250},s.goals||{}),music:s.music||db.music||null};save();renderAll();$('restore').value='';toast('Backup restaurado')}catch(e){toast('Esse texto não é um backup válido')}};
