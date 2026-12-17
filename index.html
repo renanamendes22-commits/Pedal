@@ -131,7 +131,7 @@ input,textarea{font:16px Archivo,sans-serif;width:100%;border:1px solid var(--li
 <div class="row" style="margin-top:8px"><button class="b b2 sm" id="bRestore">Restaurar</button></div>
 </div>
 </section>
-<p class="note" style="text-align:center;margin-top:24px">Pedal · versão 4</p>
+<p class="note" style="text-align:center;margin-top:24px">Pedal · versão 5</p>
 <div class="toast" id="toast" hidden></div>
 </main>
 
@@ -170,7 +170,7 @@ let wake=null;
 async function keepAwake(){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}
 
 // ---------- estado do treino
-const live={speed:0,cad:0,pow:0,hr:0,res:null,at:0};const raw={};
+const live={speed:0,cad:0,pow:0,hr:0,res:null,at:0};const raw={};const caps={};
 let ses=null,sim=null,dev=null,gotData=false,armed=true;
 const prev={dist:null,kcal:null};
 function newSes(){return{sec:0,dist:0,kj:0,kcalBike:0,hasK:false,hasD:false,running:false,started:false,cadSum:0,spdSum:0,n:0,maxPow:0,hitT:false,hitK:false,test:!!sim}}
@@ -233,6 +233,9 @@ step='ler os dados da bike';
 const ch=await svc.getCharacteristic(IBD);
 ch.addEventListener('characteristicvaluechanged',e=>onData(parse(e.target.value)));
 await ch.startNotifications();
+try{const fv=await(await svc.getCharacteristic(U(0x2acc))).readValue();const t=fv.getUint32(4,true);caps.ctrl=!!(t&4);caps.lvlTarget=!!(t&2)}catch(e){caps.ctrl=null}
+try{const rv=await(await svc.getCharacteristic(U(0x2ad6))).readValue();caps.min=rv.getInt16(0,true)/10;caps.max=rv.getInt16(2,true)/10;caps.inc=rv.getUint16(4,true)/10}catch(e){}
+renderRaw();
 try{const hc=await(await srv.getPrimaryService(HRS)).getCharacteristic(HRM);hc.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;live.hr=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1)});await hc.startNotifications()}catch(e){}
 stopSim();armed=true;
 setStatus('Conectado: '+(dev.name||'bike')+'. O treino começa sozinho quando você pedalar.','ok');
@@ -358,8 +361,9 @@ const setG=()=>{const m=Math.max(1,Math.round(+$('gMin').value||0)),k=Math.max(1
 const setMode=m=>{db.goals={...db.goals,mode:m};save();renderMetas();renderLive()};
 $('mTreino').onclick=()=>setMode('treino');$('mDia').onclick=()=>setMode('dia');
 const RAW=[['speed','Velocidade',v=>nf(v,1)+' km/h'],['cad','Cadência',v=>nf(v)+' pedaladas/min'],['dist','Distância no painel',v=>nf(v/1000,2)+' km'],['res','Nível de carga',v=>nf(v,v%1?1:0)],['pow','Potência',v=>nf(v)+' W'],['kcal','Calorias no painel',v=>nf(v)+' kcal'],['kcalH','Calorias por hora',v=>nf(v)+' kcal/h'],['kcalM','Calorias por minuto',v=>nf(v)+' kcal/min'],['hr','Batimentos',v=>nf(v)+' bpm'],['met','MET (intensidade)',v=>nf(v,1)],['el','Tempo no painel',v=>clock(v)]];
-function renderRaw(){const has=RAW.filter(([k])=>raw[k]!=null);if(!has.length)return;
-$('rawList').innerHTML=has.map(([k,n,f])=>`<div class="fr"><span>${n}</span><b>${esc(f(raw[k]))}</b></div>`).join('')+`<div class="fr"><span>Calorias do treino contadas pela bike</span><b>${ses.hasK?nf(ses.kcalBike):'—'}</b></div><div class="fr"><span>Calorias do treino pela potência</span><b>${nf(ses.kj)}</b></div><p class="note">O app usa as calorias da bike quando ela envia; se não, calcula pela potência.</p>`}
+function renderRaw(){const has=RAW.filter(([k])=>raw[k]!=null);if(!has.length&&!('ctrl' in caps))return;
+const cp=('ctrl' in caps)?`<div class="fr"><span>A bike deixa o app mudar a carga?</span><b>${caps.ctrl===null?'não informou':caps.ctrl?'sim':'não'}</b></div>`+(caps.max!=null?`<div class="fr"><span>Faixa de carga</span><b>${nf(caps.min,caps.min%1?1:0)} a ${nf(caps.max,caps.max%1?1:0)}</b></div>`:''):'';
+$('rawList').innerHTML=cp+has.map(([k,n,f])=>`<div class="fr"><span>${n}</span><b>${esc(f(raw[k]))}</b></div>`).join('')+`<div class="fr"><span>Calorias do treino contadas pela bike</span><b>${ses.hasK?nf(ses.kcalBike):'—'}</b></div><div class="fr"><span>Calorias do treino pela potência</span><b>${nf(ses.kj)}</b></div><p class="note">O app usa as calorias da bike quando ela envia; se não, calcula pela potência.</p>`}
 $('gMin').addEventListener('change',setG);$('gKcal').addEventListener('change',setG);
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(db));toast('Backup copiado')}catch(e){toast('Não deu para copiar neste navegador')}};
 $('bRestore').onclick=()=>{try{const s=JSON.parse($('restore').value);if(!Array.isArray(s.sessions))throw 0;db={sessions:s.sessions,goals:Object.assign({min:30,kcal:250},s.goals||{}),music:s.music||db.music||null};save();renderAll();$('restore').value='';toast('Backup restaurado')}catch(e){toast('Esse texto não é um backup válido')}};
