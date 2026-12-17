@@ -209,28 +209,36 @@ if(r.dist!=null){if(prev.dist!=null&&ses.running){let d=r.dist-prev.dist;if(d<0)
 if(r.kcal!=null){if(prev.kcal!=null&&ses.running){let d=r.kcal-prev.kcal;if(d<0)d=r.kcal;if(d<50&&d>0){ses.kcalBike+=d;ses.hasK=true}}prev.kcal=r.kcal}
 }
 
+const U=n=>`0000${n.toString(16).padStart(4,'0')}-0000-1000-8000-00805f9b34fb`;
+const FTMS=U(0x1826),IBD=U(0x2ad2),HRS=U(0x180d),HRM=U(0x2a37);
+const errTxt=e=>{if(!e)return 'erro sem descrição';const t=[e.name,e.message,e.code].filter(x=>x!=null&&x!=='').join(' · ');return t||String(e)||'erro sem descrição'};
 async function connect(all){
 if(!navigator.bluetooth){setStatus('Este navegador não tem Bluetooth. No iPhone, abra este app no navegador Bluefy (grátis na App Store). No Android, use o Chrome.','err');return}
+let step='abrir a lista de aparelhos';
 try{
-dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[0x1826,0x1816,0x180d,0x1818]}:{filters:[{services:[0x1826]}],optionalServices:[0x180d]});
+try{if(navigator.bluetooth.getAvailability&&!(await navigator.bluetooth.getAvailability())){setStatus('O Bluetooth parece desligado ou bloqueado. Ligue o Bluetooth e, em Ajustes > Bluefy, permita o Bluetooth.','err');return}}catch(e){}
+dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[FTMS,U(0x1816),HRS,U(0x1818)]}:{filters:[{services:[FTMS]}],optionalServices:[HRS]});
 dev.addEventListener('gattserverdisconnected',()=>{setStatus('A bike desconectou. Toque em Conectar bike de novo; o treino continua de onde parou.','warn');$('conn').hidden=false});
-setStatus('Conectando a '+(dev.name||'aparelho')+'…');
+step='conectar à '+(dev.name||'bike');setStatus('Conectando a '+(dev.name||'aparelho')+'…');
 const srv=await dev.gatt.connect();
+step='achar o serviço FTMS';
 let svc;
-try{svc=await srv.getPrimaryService(0x1826)}catch(e){
+try{svc=await srv.getPrimaryService(FTMS)}catch(e){
 const l=await srv.getPrimaryServices().catch(()=>[]);
-setStatus('Este aparelho não usa o padrão FTMS, então não consigo ler os dados. Serviços encontrados: '+(l.map(s=>s.uuid.slice(4,8)).join(', ')||'nenhum')+'. Mande um print disso para o Claude.','err');return}
-const ch=await svc.getCharacteristic(0x2ad2);
+setStatus('Este aparelho ('+(dev.name||'sem nome')+') não usa o padrão FTMS, então não consigo ler os dados. Serviços encontrados: '+(l.map(s=>s.uuid.slice(4,8)).join(', ')||'nenhum')+'. Mande um print disso para o Claude.','err');return}
+step='ler os dados da bike';
+const ch=await svc.getCharacteristic(IBD);
 ch.addEventListener('characteristicvaluechanged',e=>onData(parse(e.target.value)));
 await ch.startNotifications();
-try{const hc=await(await srv.getPrimaryService(0x180d)).getCharacteristic(0x2a37);hc.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;live.hr=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1)});await hc.startNotifications()}catch(e){}
+try{const hc=await(await srv.getPrimaryService(HRS)).getCharacteristic(HRM);hc.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;live.hr=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1)});await hc.startNotifications()}catch(e){}
 stopSim();armed=true;
 setStatus('Conectado: '+(dev.name||'bike')+'. O treino começa sozinho quando você pedalar.','ok');
 $('conn').hidden=true;
 setTimeout(()=>{if(!gotData)setStatus('Conectado, mas ainda sem dados. Pedale um pouco e confira se o app ZiYou Club está fechado.','warn')},8000);
 }catch(e){
-if(e.name==='NotFoundError')setStatus('Nenhuma bike escolhida. Se ela não apareceu na lista, pedale para acordar o painel e tente "Ver todos os aparelhos".','warn');
-else setStatus('Não consegui conectar: '+e.message,'err')}
+const t=errTxt(e);
+if(e&&e.name==='NotFoundError'||/cancel/i.test(t))setStatus('Nenhuma bike escolhida ('+t+'). Se ela não apareceu na lista, pedale para acordar o painel e tente "Ver todos os aparelhos".','warn');
+else setStatus('Não consegui '+step+'. Detalhe: '+t+'. Tente "Ver todos os aparelhos". Se repetir, mande um print para o Claude.','err')}
 }
 
 function startSim(){
