@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pedal</title>
+<meta name="claude:search" content="App de treino para bike de spinning que se conecta por Bluetooth (padrão FTMS) e mostra tempo, calorias, velocidade, cadência e distância ao vivo. Tem metas que sobem aos poucos, comparação das calorias com alimentos, histórico, recordes e sequência de dias seguidos com medalhas. Tela escura com anéis de progresso, parecida com um painel de bike ergométrica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf3ee,#1a0a0e);--card:light-dark(#ffffff,#2a1218);--ink:light-dark(#22090f,#fbeee8);--mut:light-dark(#7a5d63,#c2a3a8);--line:light-dark(#eddcd5,#43212a);--ac:#ff4b3e;--gold:#f5a524;--ok:#2fb36b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:560px;margin:0 auto;padding:12px 16px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0 12px}
+h1{font-size:32px;line-height:1.05;font-weight:800;margin:0}
+h2{font-size:22px;line-height:1.1;margin:24px 0 10px;font-weight:800}
+.chip{background:var(--gold);color:#2a1500;font-weight:800;border-radius:99px;padding:6px 12px;font-size:14px;white-space:nowrap}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:14px}
+nav button{background:none;color:var(--mut);border:0;border-radius:10px;font:600 15px Archivo,sans-serif;min-height:44px;cursor:pointer}
+a.b{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)}
+.yt{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}.yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+nav button[aria-selected=true]{background:var(--ac);color:#fff}
+button.b{font:700 16px Archivo,sans-serif;border:0;border-radius:14px;min-height:52px;padding:0 18px;cursor:pointer;background:var(--ac);color:#fff;width:100%}
+button.b2{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button.sm{min-height:44px;font-size:14px;width:auto}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.4}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+.status{border-radius:12px;padding:10px 14px;font-size:15px;margin-bottom:12px;background:var(--card);border:1px solid var(--line)}
+.status.ok{border-color:var(--ok)}.status.err{border-color:var(--ac)}.status.warn{border-color:var(--gold)}
+.ring{position:relative;width:min(78vw,300px);aspect-ratio:1;margin:8px auto 4px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:11;stroke-linecap:round}
+.ring .c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.big{font-size:54px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.kc{font-size:26px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+.lab{color:var(--mut);font-size:14px}
+.food{text-align:center;font-weight:600;margin:4px 0 14px;min-height:24px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.st b{display:block;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.card p{margin:4px 0}
+label{display:block;font-weight:600;margin:10px 0 4px}
+input,textarea{font:16px Archivo,sans-serif;width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);color:var(--ink)}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center;font-size:13px;color:var(--mut);margin-top:10px}
+.week i{display:block;aspect-ratio:1;border-radius:50%;background:var(--line);margin-bottom:4px}
+.week i.on{background:var(--gold)}
+.medals{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.medals span{border-radius:99px;padding:6px 12px;font-size:14px;font-weight:700;border:1px solid var(--line);color:var(--mut)}
+.medals span.on{background:var(--gold);border-color:var(--gold);color:#2a1500}
+.hist{display:grid;gap:8px}
+.h{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.h b{font-size:18px}
+.foods{display:grid;gap:6px;margin-top:8px}
+.fr{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
+.note{color:var(--mut);font-size:13px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--gold);color:#2a1500;font-weight:800;border-radius:14px;padding:12px 18px;max-width:90vw;text-align:center;box-shadow:0 8px 30px #0006}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Pedal</h1><span class="chip" id="chip">0 dias seguidos</span></header>
+<nav role="tablist">
+<button role="tab" id="t-treino" aria-selected="true">Treino</button>
+<button role="tab" id="t-metas" aria-selected="false">Metas</button>
+<button role="tab" id="t-hist" aria-selected="false">Histórico</button>
+</nav>
+
+<section id="v-treino">
+<div class="status" id="status">Ligue a bike e feche o app ZiYou Club. Depois toque em Conectar bike.</div>
+<div class="row" id="conn">
+<button class="b" id="bConn">Conectar bike</button>
+<button class="b b2" id="bAll">Ver todos os aparelhos</button>
+</div>
+<div class="ring" aria-label="Progresso das metas">
+<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="90" stroke="var(--line)"/><circle id="rT" cx="100" cy="100" r="90" stroke="var(--ac)" pathLength="100" stroke-dasharray="0 100"/><circle cx="100" cy="100" r="74" stroke="var(--line)"/><circle id="rK" cx="100" cy="100" r="74" stroke="var(--gold)" pathLength="100" stroke-dasharray="0 100"/></svg>
+<div class="c"><span class="big" id="time">0:00</span><span class="kc" id="kcal">0 kcal</span><span class="lab" id="goalTxt">meta: 30 min · 250 kcal</span></div>
+</div>
+<p class="note" style="text-align:center;margin:0">O treino começa sozinho quando você pedala. Depois de encerrar, toque em Começar para um novo.</p>
+<p class="food" id="food">Pedale para ver quanto já gastou em comida</p>
+<div class="grid">
+<div class="st"><span class="lab">Velocidade</span><b id="spd">0,0</b><span class="lab">km/h</span></div>
+<div class="st"><span class="lab">Cadência</span><b id="cad">0</b><span class="lab">pedaladas/min</span></div>
+<div class="st"><span class="lab">Distância</span><b id="dst">0,00</b><span class="lab">km</span></div>
+<div class="st"><span class="lab">Potência</span><b id="pow">0</b><span class="lab">watts</span></div>
+<div class="st" id="hrBox" hidden><span class="lab">Batimentos</span><b id="hr">0</b><span class="lab">bpm</span></div>
+</div>
+<div class="row">
+<button class="b" id="bStart">Começar</button>
+<button class="b b2" id="bEnd" disabled>Encerrar e salvar</button>
+</div>
+<p class="note" style="text-align:center;margin-top:12px"><button class="b b2 sm" id="bSim">Testar sem a bike</button></p>
+<div id="sum" hidden></div>
+<div class="card" style="margin-top:14px">
+<h2 style="margin-top:0">Música</h2>
+<div id="player"></div>
+<label for="ytLink">Link da playlist</label>
+<input id="ytLink" type="url" placeholder="Cole o link do YouTube ou YouTube Music">
+<div class="row" style="margin-top:8px"><button class="b b2 sm" id="bYt">Usar esta playlist</button><a class="b b2 sm" id="aYtm" href="https://music.youtube.com" target="_blank" rel="noopener">Abrir YouTube Music</a></div>
+<p class="note">No YouTube Music: abra a playlist, toque em Compartilhar e depois em Copiar link. A playlist precisa ser pública ou "não listada"; a de músicas curtidas não funciona aqui.</p>
+</div>
+</section>
+
+<section id="v-metas" hidden>
+<div class="card">
+<h2 style="margin-top:0">Sequência de dias</h2>
+<p><span class="big" id="stCur">0</span> <span class="lab">dias seguidos</span></p>
+<p class="lab" id="stTxt"></p>
+<div class="week" id="week"></div>
+<div class="medals" id="medals"></div>
+</div>
+<div class="card">
+<h2 style="margin-top:0">Meta de cada treino</h2>
+<label for="gMin">Tempo (minutos)</label><input id="gMin" type="number" inputmode="numeric" min="1" max="300">
+<label for="gKcal">Calorias (kcal)</label><input id="gKcal" type="number" inputmode="numeric" min="10" max="3000">
+<p class="note">Quando você bate as duas metas, o app sugere uma meta 10% maior.</p>
+</div>
+<div class="card"><h2 style="margin-top:0">Recordes</h2><div id="recs"></div></div>
+</section>
+
+<section id="v-hist" hidden>
+<div class="hist" id="hist"></div>
+<div class="card" style="margin-top:16px">
+<h2 style="margin-top:0">Cópia de segurança</h2>
+<p class="note">Os treinos ficam guardados só neste navegador. De vez em quando, copie o backup e cole numa nota.</p>
+<div class="row" style="margin-top:8px"><button class="b b2 sm" id="bCopy">Copiar backup</button></div>
+<label for="restore">Restaurar backup</label>
+<textarea id="restore" rows="3" placeholder="Cole aqui o texto do backup"></textarea>
+<div class="row" style="margin-top:8px"><button class="b b2 sm" id="bRestore">Restaurar</button></div>
+</div>
+</section>
+<div class="toast" id="toast" hidden></div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='pedal.v1';
+let db={sessions:[],goals:{min:30,kcal:250}};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.sessions))db={sessions:s.sessions,goals:Object.assign(db.goals,s.goals||{}),music:s.music||null}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+
+// Valores médios aproximados por porção comum; variam com tamanho e receita.
+const FOODS=[
+{n:'banana-prata',p:'bananas-prata',k:70},
+{n:'brigadeiro',p:'brigadeiros',k:85},
+{n:'pão de queijo',p:'pães de queijo',k:140},
+{n:'lata de refrigerante',p:'latas de refrigerante',k:150},
+{n:'pão francês com manteiga',p:'pães franceses com manteiga',k:185},
+{n:'coxinha',p:'coxinhas',k:250},
+{n:'fatia de pizza de muçarela',p:'fatias de pizza de muçarela',k:280}];
+const MEDALS=[3,7,14,30,60,100];
+
+const nf=(x,d=0)=>x.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const ds=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const clock=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const foodOf=(k,f)=>{const n=Math.round(k/f.k*2)/2;return `${nf(n,n%1?1:0)} ${n>=2?f.p:f.n}`};
+
+let toastT;
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,4000)}
+function setStatus(t,c){const e=$('status');e.textContent=t;e.className='status '+(c||'')}
+
+let ac=null;
+function beep(){try{ac=ac||new AudioContext();[0,.18].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.12)})}catch(e){}}
+let wake=null;
+async function keepAwake(){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}
+
+// ---------- estado do treino
+const live={speed:0,cad:0,pow:0,hr:0,at:0};
+let ses=null,sim=null,dev=null,gotData=false,armed=true;
+const prev={dist:null,kcal:null};
+function newSes(){return{sec:0,dist:0,kj:0,kcalBike:0,hasK:false,hasD:false,running:false,started:false,cadSum:0,spdSum:0,n:0,maxPow:0,hitT:false,hitK:false,test:!!sim}}
+ses=newSes();
+const kcalNow=()=>ses.hasK?ses.kcalBike:ses.kj; // ~1 kcal por kJ de trabalho na bike
+
+function parse(v){
+const r={};let o=2;const f=v.getUint16(0,true);
+const u16=()=>{const x=v.getUint16(o,true);o+=2;return x},s16=()=>{const x=v.getInt16(o,true);o+=2;return x},u8=()=>v.getUint8(o++),u24=()=>{const x=v.getUint16(o,true)|(v.getUint8(o+2)<<16);o+=3;return x};
+try{
+if(!(f&1))r.speed=u16()/100;
+if(f&2)u16();
+if(f&4)r.cad=u16()/2;
+if(f&8)u16();
+if(f&16)r.dist=u24();
+if(f&32)s16();
+if(f&64)r.pow=s16();
+if(f&128)s16();
+if(f&256){const t=u16();u16();u8();if(t!==0xffff)r.kcal=t}
+if(f&512)r.hr=u8();
+if(f&1024)u8();
+if(f&2048)u16();
+}catch(e){}
+return r}
+
+function onData(r){
+gotData=true;live.at=Date.now();
+if(r.speed!=null)live.speed=r.speed;
+if(r.cad!=null)live.cad=r.cad;
+if(r.pow!=null)live.pow=Math.max(0,r.pow);
+if(r.hr)live.hr=r.hr;
+if(armed&&!ses.started&&!ses.running&&live.cad>0)start();
+if(r.dist!=null){if(prev.dist!=null&&ses.running){let d=r.dist-prev.dist;if(d<0)d=r.dist;if(d<500){ses.dist+=d;ses.hasD=true}}prev.dist=r.dist}
+if(r.kcal!=null){if(prev.kcal!=null&&ses.running){let d=r.kcal-prev.kcal;if(d<0)d=r.kcal;if(d<50&&d>0){ses.kcalBike+=d;ses.hasK=true}}prev.kcal=r.kcal}
+}
+
+async function connect(all){
+if(!navigator.bluetooth){setStatus('Este navegador não tem Bluetooth. No iPhone, abra este app no navegador Bluefy (grátis na App Store). No Android, use o Chrome.','err');return}
+try{
+dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[0x1826,0x1816,0x180d,0x1818]}:{filters:[{services:[0x1826]}],optionalServices:[0x180d]});
+dev.addEventListener('gattserverdisconnected',()=>{setStatus('A bike desconectou. Toque em Conectar bike de novo; o treino continua de onde parou.','warn');$('conn').hidden=false});
+setStatus('Conectando a '+(dev.name||'aparelho')+'…');
+const srv=await dev.gatt.connect();
+let svc;
+try{svc=await srv.getPrimaryService(0x1826)}catch(e){
+const l=await srv.getPrimaryServices().catch(()=>[]);
+setStatus('Este aparelho não usa o padrão FTMS, então não consigo ler os dados. Serviços encontrados: '+(l.map(s=>s.uuid.slice(4,8)).join(', ')||'nenhum')+'. Mande um print disso para o Claude.','err');return}
+const ch=await svc.getCharacteristic(0x2ad2);
+ch.addEventListener('characteristicvaluechanged',e=>onData(parse(e.target.value)));
+await ch.startNotifications();
+try{const hc=await(await srv.getPrimaryService(0x180d)).getCharacteristic(0x2a37);hc.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;live.hr=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1)});await hc.startNotifications()}catch(e){}
+stopSim();armed=true;
+setStatus('Conectado: '+(dev.name||'bike')+'. O treino começa sozinho quando você pedalar.','ok');
+$('conn').hidden=true;
+setTimeout(()=>{if(!gotData)setStatus('Conectado, mas ainda sem dados. Pedale um pouco e confira se o app ZiYou Club está fechado.','warn')},8000);
+}catch(e){
+if(e.name==='NotFoundError')setStatus('Nenhuma bike escolhida. Se ela não apareceu na lista, pedale para acordar o painel e tente "Ver todos os aparelhos".','warn');
+else setStatus('Não consegui conectar: '+e.message,'err')}
+}
+
+function startSim(){
+stopSim();ses=newSes();ses.test=true;armed=true;prev.dist=prev.kcal=null;let dist=0,t=0;
+sim=setInterval(()=>{t++;const cad=78+Math.sin(t/9)*10,pow=120+Math.sin(t/7)*35;dist+=(24+Math.sin(t/9)*3)/3.6;onData({speed:24+Math.sin(t/9)*3,cad,pow,dist:Math.round(dist)})},1000);
+setStatus('Modo teste: dados inventados, só para ver o app funcionando. Este treino não é salvo.','warn');
+}
+function stopSim(){if(sim){clearInterval(sim);sim=null}}
+
+function start(){
+if(!ses.started){ses.started=true;keepAwake()}
+ses.running=true;$('bStart').textContent='Pausar';$('bEnd').disabled=false;$('sum').hidden=true}
+function pause(){ses.running=false;$('bStart').textContent='Continuar'}
+
+let last=performance.now();
+setInterval(()=>{
+const now=performance.now(),dt=Math.min(5,(now-last)/1000);last=now;
+if(Date.now()-live.at>3000){live.speed=0;live.cad=0;live.pow=0}
+if(ses.running){
+ses.sec+=dt;ses.kj+=live.pow*dt/1000;
+if(!ses.hasD)ses.dist+=live.speed/3.6*dt;
+if(live.cad>0){ses.cadSum+=live.cad;ses.spdSum+=live.speed;ses.n++}
+ses.maxPow=Math.max(ses.maxPow,live.pow);
+const g=db.goals;
+if(!ses.hitT&&ses.sec>=g.min*60){ses.hitT=true;beep();toast('Meta de tempo batida!')}
+if(!ses.hitK&&kcalNow()>=g.kcal){ses.hitK=true;beep();toast('Meta de calorias batida!')}
+}
+renderLive()},500);
+
+function renderLive(){
+const k=kcalNow(),g=db.goals;
+$('time').textContent=clock(ses.sec);
+$('kcal').textContent=nf(k)+' kcal';
+$('goalTxt').textContent=`meta: ${g.min} min · ${g.kcal} kcal`;
+[['rT',ses.sec/(g.min*60)],['rK',k/g.kcal]].forEach(([id,v])=>{const e=$(id);e.setAttribute('stroke-dasharray',`${Math.min(100,v*100)} 100`);e.style.opacity=v>0?1:0});
+$('spd').textContent=nf(live.speed,1);$('cad').textContent=nf(live.cad);
+$('dst').textContent=nf(ses.dist/1000,2);$('pow').textContent=nf(live.pow);
+$('hrBox').hidden=!live.hr;$('hr').textContent=live.hr;
+if(k>=35){const f=[...FOODS].reverse().find(f=>f.k<=k)||FOODS[0];$('food').textContent='Você já gastou ≈ '+foodOf(k,f)}
+else $('food').textContent='Pedale para ver quanto já gastou em comida';
+}
+
+function end(){
+const s=ses,k=Math.round(kcalNow());
+pause();
+if(s.sec<10){ses=newSes();armed=false;stopSim();$('bStart').textContent='Começar';$('bEnd').disabled=true;toast('Treino curto demais, não foi salvo');return}
+const rec={id:Date.now(),date:ds(new Date()),sec:Math.round(s.sec),kcal:k,km:+(s.dist/1000).toFixed(2),cad:s.n?Math.round(s.cadSum/s.n):0,spd:s.n?+(s.spdSum/s.n).toFixed(1):0,maxPow:Math.round(s.maxPow)};
+const before=db.sessions.filter(x=>x.sec>=60).slice(-1)[0];
+if(!s.test){db.sessions.push(rec);save()}
+const g=db.goals,beat=rec.sec>=g.min*60&&k>=g.kcal;
+let cmp='';
+if(before&&before.kcal>0){const p=Math.round((k-before.kcal)/before.kcal*100);cmp=p>=0?`${p}% mais calorias que no treino anterior.`:`${-p}% menos calorias que no treino anterior. Tudo bem, o que conta é a sequência.`}
+const nMin=Math.ceil(g.min*1.1),nK=Math.ceil(g.kcal*1.1/5)*5;
+$('sum').innerHTML=`<div class="card"><h2 style="margin-top:0">${beat?'Meta batida!':s.test?'Treino de teste':'Treino salvo'}${s.test?' <span class="lab">(não salvo)</span>':''}</h2>
+<p><b>${clock(rec.sec)}</b> · <b>${rec.kcal} kcal</b> · <b>${nf(rec.km,2)} km</b></p>
+${cmp?`<p>${esc(cmp)}</p>`:''}
+${beat?`<p>Próximo desafio: <b>${nMin} min</b> e <b>${nK} kcal</b>.</p><button class="b sm" id="bUp" style="margin-top:8px">Aceitar nova meta</button>`:`<p class="lab">Meta: ${g.min} min e ${g.kcal} kcal.</p>`}
+<h2>Isso equivale a</h2><div class="foods">${FOODS.map(f=>`<div class="fr"><span>${esc(f.n)}</span><b>${nf(Math.round(k/f.k*10)/10,1)}</b></div>`).join('')}</div>
+<p class="note">Valores médios aproximados, só para ter noção. As calorias da bike também são estimativa.</p></div>`;
+$('sum').hidden=false;
+if(beat)$('bUp').onclick=()=>{db.goals={min:nMin,kcal:nK};save();renderMetas();renderLive();toast('Nova meta salva')};
+ses=newSes();armed=false;prev.dist=prev.kcal=null;$('bStart').textContent='Começar';$('bEnd').disabled=true;
+if(sim)stopSim(),setStatus('Teste encerrado. Toque em Conectar bike para treinar de verdade.');
+renderAll();$('sum').scrollIntoView({behavior:'smooth'});
+}
+
+// ---------- sequência, metas, histórico
+function streak(){
+const set=new Set(db.sessions.map(s=>s.date)),d=new Date();let cur=0;
+const today=set.has(ds(d));if(!today)d.setDate(d.getDate()-1);
+while(set.has(ds(d))){cur++;d.setDate(d.getDate()-1)}
+let best=0,run=0,p=null;
+for(const x of [...set].sort()){const t=new Date(x+'T12:00');run=p&&Math.round((t-p)/864e5)===1?run+1:1;best=Math.max(best,run);p=t}
+return{cur,best,today,set}}
+
+function renderMetas(){
+const s=streak();
+$('chip').textContent=`${s.cur} ${s.cur===1?'dia seguido':'dias seguidos'}`;
+$('stCur').textContent=s.cur;
+$('stTxt').textContent=s.today?`Treino de hoje feito. Seu recorde é ${s.best} dias.`:s.cur?`Pedale hoje para não perder a sequência. Recorde: ${s.best} dias.`:`Pedale hoje para começar uma sequência. Recorde: ${s.best} dias.`;
+const wd=['D','S','T','Q','Q','S','S'];let w='';
+for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);w+=`<div><i class="${s.set.has(ds(d))?'on':''}"></i>${wd[d.getDay()]}</div>`}
+$('week').innerHTML=w;
+$('medals').innerHTML=MEDALS.map(n=>`<span class="${s.best>=n?'on':''}">${n} dias</span>`).join('');
+$('gMin').value=db.goals.min;$('gKcal').value=db.goals.kcal;
+const L=db.sessions,mx=f=>L.reduce((a,b)=>b[f]>(a?.[f]??-1)?b:a,null);
+const r=[['Mais calorias','kcal',x=>x.kcal+' kcal'],['Mais tempo','sec',x=>clock(x.sec)],['Mais distância','km',x=>nf(x.km,2)+' km']];
+$('recs').innerHTML=L.length?r.map(([t,f,fm])=>{const x=mx(f);return `<div class="fr"><span>${t}</span><b>${fm(x)} <span class="lab">${esc(x.date.split('-').reverse().join('/'))}</span></b></div>`}).join(''):'<p class="lab">Seus recordes aparecem depois do primeiro treino.</p>';
+}
+
+function renderHist(){
+const L=[...db.sessions].reverse();
+$('hist').innerHTML=L.length?L.map(x=>`<div class="h"><div><b>${x.kcal} kcal</b> · ${clock(x.sec)} · ${nf(x.km,2)} km<br><span class="lab">${esc(x.date.split('-').reverse().join('/'))} · ${x.cad} ped/min</span></div><button class="b b2 sm" data-del="${x.id}">Apagar</button></div>`).join(''):'<p class="lab">Nenhum treino salvo ainda.</p>';
+}
+$('hist').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;
+if(b.dataset.c){db.sessions=db.sessions.filter(x=>String(x.id)!==b.dataset.del);save();renderAll()}else{b.dataset.c=1;b.textContent='Confirmar'}});
+function renderAll(){renderMetas();renderHist();renderLive()}
+
+// ---------- eventos
+const tabs=['treino','metas','hist'];
+tabs.forEach(t=>$('t-'+t).onclick=()=>tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('v-'+x).hidden=x!==t}));
+$('bConn').onclick=()=>{try{ac=ac||new AudioContext()}catch(e){}connect(false)};
+$('bAll').onclick=()=>connect(true);
+$('bSim').onclick=()=>{try{ac=ac||new AudioContext()}catch(e){}startSim()};
+$('bStart').onclick=()=>{try{ac=ac||new AudioContext()}catch(e){}ses.running?pause():start()};
+$('bEnd').onclick=end;
+const setG=()=>{const m=Math.max(1,Math.round(+$('gMin').value||0)),k=Math.max(10,Math.round(+$('gKcal').value||0));if(m&&k){db.goals={min:m,kcal:k};save();renderLive()}};
+$('gMin').addEventListener('change',setG);$('gKcal').addEventListener('change',setG);
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(db));toast('Backup copiado')}catch(e){toast('Não deu para copiar neste navegador')}};
+$('bRestore').onclick=()=>{try{const s=JSON.parse($('restore').value);if(!Array.isArray(s.sessions))throw 0;db={sessions:s.sessions,goals:Object.assign({min:30,kcal:250},s.goals||{}),music:s.music||db.music||null};save();renderAll();$('restore').value='';toast('Backup restaurado')}catch(e){toast('Esse texto não é um backup válido')}};
+function ytId(u){try{u=new URL(u.trim());const l=u.searchParams.get('list');if(l)return{list:l};const v=u.searchParams.get('v')||(u.hostname.endsWith('youtu.be')?u.pathname.slice(1):'');return v?{v}:null}catch(e){return null}}
+function renderPlayer(){const y=db.music;$('player').innerHTML=y?`<div class="yt"><iframe src="https://www.youtube.com/embed/${y.list?'videoseries?list='+encodeURIComponent(y.list)+'&':encodeURIComponent(y.v)+'?'}playsinline=1" allow="autoplay; encrypted-media" allowfullscreen title="Playlist de treino"></iframe></div>`:'';$('ytLink').value=y?.url||''}
+$('bYt').onclick=()=>{const u=$('ytLink').value,y=ytId(u);if(!y){toast('Não reconheci esse link');return}db.music={...y,url:u.trim()};save();renderPlayer();toast('Playlist salva')};
+renderPlayer();
+if(!navigator.bluetooth)setStatus('Este navegador não tem Bluetooth. No iPhone, abra o app no navegador Bluefy (grátis na App Store). Enquanto isso, dá para usar "Testar sem a bike".','warn');
+renderAll();
+}
+</script>
+</body>
+</html>
