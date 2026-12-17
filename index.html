@@ -35,8 +35,9 @@ button:disabled{opacity:.4}
 .ring{position:relative;width:min(78vw,300px);aspect-ratio:1;margin:8px auto 4px}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:11;stroke-linecap:round}
-.ring .c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
-.big{font-size:54px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.ring .c{position:absolute;inset:22%;display:grid;place-content:center;text-align:center}
+#goalTxt{font-size:13px;line-height:1.35}
+.big{font-size:clamp(34px,12vw,54px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .kc{font-size:26px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
 .lab{color:var(--mut);font-size:14px}
 .food{text-align:center;font-weight:600;margin:4px 0 14px;min-height:24px}
@@ -131,7 +132,7 @@ input,textarea{font:16px Archivo,sans-serif;width:100%;border:1px solid var(--li
 <div class="row" style="margin-top:8px"><button class="b b2 sm" id="bRestore">Restaurar</button></div>
 </div>
 </section>
-<p class="note" style="text-align:center;margin-top:24px">Pedal · versão 6</p>
+<p class="note" style="text-align:center;margin-top:24px">Pedal · versão 7</p>
 <div class="toast" id="toast" hidden></div>
 </main>
 
@@ -279,7 +280,7 @@ function renderLive(){
 const k=kcalNow(),g=db.goals,t=tot();
 $('time').textContent=clock(ses.sec);
 $('kcal').textContent=nf(k)+' kcal';
-$('goalTxt').textContent=daily()?`hoje: ${Math.floor(t.sec/60)} de ${g.min} min · ${nf(t.k)} de ${g.kcal} kcal`:`meta: ${g.min} min · ${g.kcal} kcal`;
+$('goalTxt').innerHTML=daily()?`hoje: ${Math.floor(t.sec/60)}/${g.min} min<br>${nf(t.k)}/${g.kcal} kcal`:`meta: ${g.min} min<br>${g.kcal} kcal`;
 [['rT',t.sec/(g.min*60)],['rK',t.k/g.kcal]].forEach(([id,v])=>{const e=$(id);e.setAttribute('stroke-dasharray',`${Math.min(100,v*100)} 100`);e.style.opacity=v>0?1:0});
 $('spd').textContent=nf(live.speed,1);$('cad').textContent=nf(live.cad);
 $('dst').textContent=nf(ses.dist/1000,2);$('pow').textContent=nf(live.pow);
