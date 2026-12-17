@@ -48,9 +48,22 @@ button:disabled{opacity:.4}
 .card p{margin:4px 0}
 label{display:block;font-weight:600;margin:10px 0 4px}
 input,textarea{font:16px Archivo,sans-serif;width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);color:var(--ink)}
-.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center;font-size:13px;color:var(--mut);margin-top:10px}
-.week i{display:block;aspect-ratio:1;border-radius:50%;background:var(--line);margin-bottom:4px}
-.week i.on{background:var(--gold)}
+.cal{margin-top:14px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px}
+.calh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.calh b{font-size:17px}
+.calh button{width:44px;height:44px;border-radius:50%;border:0;background:none;color:var(--ac);font:800 22px Archivo,sans-serif;cursor:pointer}
+.calh button:disabled{color:var(--mut);opacity:.4}
+.grid8{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;text-align:center}
+.grid8 .wd{font-size:13px;font-weight:800;color:var(--mut);padding:4px 0}
+.grid8 button{aspect-ratio:1;border:0;border-radius:50%;font:700 14px Archivo,sans-serif;color:var(--ink);background:none;cursor:pointer;padding:0;display:grid;place-items:center}
+.grid8 button.on{background:var(--gold);color:#2a1500}
+.grid8 button.out{color:var(--mut);opacity:.45}
+.grid8 button.fut{color:var(--mut)}
+.grid8 button.today{box-shadow:inset 0 0 0 2px var(--ac)}
+.grid8 button.sel{outline:3px solid var(--ac);outline-offset:1px}
+.grid8 .wk{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--mut)}
+.grid8 .wk.on{background:var(--ac);color:#fff}
+.dayinfo{margin-top:8px;font-size:15px}
 .medals{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .medals span{border-radius:99px;padding:6px 12px;font-size:14px;font-weight:700;border:1px solid var(--line);color:var(--mut)}
 .medals span.on{background:var(--gold);border-color:var(--gold);color:#2a1500}
@@ -107,7 +120,7 @@ input,textarea{font:16px Archivo,sans-serif;width:100%;border:1px solid var(--li
 <h2 style="margin-top:0">Sequência de dias</h2>
 <p><span class="big" id="stCur">0</span> <span class="lab" id="stLab">dias seguidos</span></p>
 <p class="lab" id="stTxt"></p>
-<div class="week" id="week"></div>
+<div class="cal"><div class="calh"><button id="cPrev" aria-label="Mês anterior">‹</button><b id="cTitle"></b><button id="cNext" aria-label="Próximo mês">›</button></div><div class="grid8" id="cal"></div><p class="dayinfo" id="dayInfo"></p><p class="note">A coluna da direita mostra quantos dias você treinou em cada semana.</p></div>
 <div class="medals" id="medals"></div>
 </div>
 <div class="card">
@@ -132,7 +145,7 @@ input,textarea{font:16px Archivo,sans-serif;width:100%;border:1px solid var(--li
 <div class="row" style="margin-top:8px"><button class="b b2 sm" id="bRestore">Restaurar</button></div>
 </div>
 </section>
-<p class="note" style="text-align:center;margin-top:24px">Pedal · versão 7</p>
+<p class="note" style="text-align:center;margin-top:24px">Pedal · versão 8</p>
 <div class="toast" id="toast" hidden></div>
 </main>
 
@@ -331,9 +344,7 @@ const s=streak();
 $('chip').textContent=`${s.cur} ${s.cur===1?'dia seguido':'dias seguidos'}`;
 $('stCur').textContent=s.cur;$('stLab').textContent=s.cur===1?'dia seguido':'dias seguidos';const dd=n=>n===1?'1 dia':n+' dias';
 $('stTxt').textContent=s.today?`Treino de hoje feito. Seu recorde é ${dd(s.best)}.`:s.cur?`Pedale hoje para não perder a sequência. Recorde: ${dd(s.best)}.`:`Pedale hoje para começar uma sequência. Recorde: ${dd(s.best)}.`;
-const wd=['D','S','T','Q','Q','S','S'];let w='';
-for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);w+=`<div><i class="${s.set.has(ds(d))?'on':''}"></i>${wd[d.getDay()]}</div>`}
-$('week').innerHTML=w;
+renderCal();
 $('medals').innerHTML=MEDALS.map(n=>`<span class="${s.best>=n?'on':''}">${n} dias</span>`).join('');
 $('gMin').value=db.goals.min;$('gKcal').value=db.goals.kcal;
 $('mTreino').setAttribute('aria-pressed',!daily());$('mDia').setAttribute('aria-pressed',daily());
@@ -343,6 +354,24 @@ const r=[['Mais calorias','kcal',x=>x.kcal+' kcal'],['Mais tempo','sec',x=>clock
 $('recs').innerHTML=L.length?r.map(([t,f,fm])=>{const x=mx(f);return `<div class="fr"><span>${t}</span><b>${fm(x)} <span class="lab">${esc(x.date.split('-').reverse().join('/'))}</span></b></div>`}).join(''):'<p class="lab">Seus recordes aparecem depois do primeiro treino.</p>';
 }
 
+let calM=new Date();calM.setDate(1);let selD=ds(new Date());
+const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function renderCal(){
+const set=new Set(db.sessions.map(x=>x.date)),today=ds(new Date()),y=calM.getFullYear(),m=calM.getMonth();
+$('cTitle').textContent=`${MES[m][0].toUpperCase()+MES[m].slice(1)} de ${y}`;
+const now=new Date();$('cNext').disabled=y>now.getFullYear()||(y===now.getFullYear()&&m>=now.getMonth());
+const d=new Date(y,m,1);d.setDate(d.getDate()-((d.getDay()+6)%7));
+let h=['S','T','Q','Q','S','S','D',''].map(x=>`<span class="wd">${x}</span>`).join('');
+do{let n=0;for(let i=0;i<7;i++){const k=ds(d),on=set.has(k);if(on)n++;
+h+=`<button data-d="${k}" class="${on?'on ':''}${d.getMonth()!==m?'out ':''}${k>today?'fut ':''}${k===today?'today ':''}${k===selD?'sel':''}" aria-label="${d.getDate()} de ${MES[d.getMonth()]}${on?', com treino':''}">${d.getDate()}</button>`;d.setDate(d.getDate()+1)}
+h+=`<span class="wk ${n?'on':''}">${n?n+'x':''}</span>`}while(d.getMonth()===m);
+$('cal').innerHTML=h;
+const L=db.sessions.filter(x=>x.date===selD),dt=selD.split('-').reverse().join('/');
+$('dayInfo').innerHTML=L.length?`<b>${dt}</b>: ${L.length} ${L.length>1?'treinos':'treino'} · ${clock(L.reduce((a,x)=>a+x.sec,0))} · ${nf(L.reduce((a,x)=>a+x.kcal,0))} kcal · ${nf(L.reduce((a,x)=>a+x.km,0),2)} km`:`<b>${dt}</b>: sem treino`;
+}
+$('cal').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;selD=b.dataset.d;renderCal()});
+$('cPrev').onclick=()=>{calM.setMonth(calM.getMonth()-1);renderCal()};
+$('cNext').onclick=()=>{calM.setMonth(calM.getMonth()+1);renderCal()};
 function renderHist(){
 const L=[...db.sessions].reverse();
 $('hist').innerHTML=L.length?L.map(x=>`<div class="h"><div><b>${x.kcal} kcal</b> · ${clock(x.sec)} · ${nf(x.km,2)} km<br><span class="lab">${esc(x.date.split('-').reverse().join('/'))} · ${x.cad} ped/min</span></div><button class="b b2 sm" data-del="${x.id}">Apagar</button></div>`).join(''):'<p class="lab">Nenhum treino salvo ainda.</p>';
