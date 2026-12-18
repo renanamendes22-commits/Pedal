@@ -21,7 +21,7 @@ h2{font-size:22px;line-height:1.1;margin:24px 0 10px;font-weight:800}
 nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:14px}
 nav button{background:none;color:var(--mut);border:0;border-radius:10px;font:600 15px Archivo,sans-serif;min-height:44px;cursor:pointer}
 a.b{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)}
-.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;margin-top:6px}.seg button{background:none;border:0;border-radius:9px;min-height:44px;font:600 15px Archivo,sans-serif;color:var(--mut);cursor:pointer}.seg button[aria-pressed=true]{background:var(--ac);color:#fff}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;margin-top:6px}.seg button{background:none;border:0;border-radius:9px;min-height:44px;font:600 15px Archivo,sans-serif;color:var(--mut);cursor:pointer}.seg button[aria-pressed=true]{background:var(--ac);color:#fff}
 summary{cursor:pointer;min-height:28px}
 nav button[aria-selected=true]{background:var(--ac);color:#fff}
 button.b{font:700 16px Archivo,sans-serif;border:0;border-radius:14px;min-height:52px;padding:0 18px;cursor:pointer;background:var(--ac);color:#fff;width:100%}
@@ -126,7 +126,7 @@ input,textarea{font:16px Archivo,sans-serif;width:100%;border:1px solid var(--li
 </div>
 <div class="card">
 <h2 style="margin-top:0">Metas</h2>
-<label>A meta vale para</label><div class="seg" role="group"><button id="mTreino" aria-pressed="true">Cada treino</button><button id="mDia" aria-pressed="false">O dia todo</button></div>
+<label>A meta vale para</label><div class="seg" role="group"><button id="mTreino" aria-pressed="true">Cada treino</button><button id="mDia" aria-pressed="false">Por dia</button><button id="mSem" aria-pressed="false">Por semana</button></div>
 <p class="note" id="modeTxt"></p>
 <label for="gMin">Tempo (minutos)</label><input id="gMin" type="number" inputmode="numeric" min="1" max="300">
 <label for="gKcal">Calorias (kcal)</label><input id="gKcal" type="number" inputmode="numeric" min="10" max="3000">
@@ -146,7 +146,7 @@ input,textarea{font:16px Archivo,sans-serif;width:100%;border:1px solid var(--li
 <div class="row" style="margin-top:8px"><button class="b b2 sm" id="bRestore">Restaurar</button></div>
 </div>
 </section>
-<p class="note" style="text-align:center;margin-top:24px">Pedal · versão 9</p>
+<p class="note" style="text-align:center;margin-top:24px">Pedal · versão 10</p>
 <div class="toast" id="toast" hidden></div>
 </main>
 
@@ -192,8 +192,12 @@ function newSes(){return{sec:0,dist:0,kj:0,kcalBike:0,hasK:false,hasD:false,runn
 ses=newSes();
 // Calorias pela potência (~1 kcal por kJ de trabalho). O painel da ZU250 exagera; só usa o painel se não houver potência.
 const kcalNow=()=>ses.kj>0||!ses.hasK?ses.kj:ses.kcalBike;
-const daily=()=>db.goals.mode==='dia';
-const base=()=>{if(!daily())return{sec:0,k:0};const t=ds(new Date());return db.sessions.filter(x=>x.date===t).reduce((a,x)=>({sec:a.sec+x.sec,k:a.k+x.kcal}),{sec:0,k:0})};
+const per=()=>['dia','semana'].includes(db.goals.mode)?db.goals.mode:'treino';
+const daily=()=>per()!=='treino';
+const PER={dia:{t:'hoje',w:' do dia',T:'Hoje',fim:'até meia-noite'},semana:{t:'semana',w:' da semana',T:'Nesta semana',fim:'até domingo'}};
+const inPer=(x,ref)=>per()==='dia'?x.date===ref:wkOf(x.date)===wkOf(ref);
+const sumP=(ref,skip)=>db.sessions.filter(x=>x!==skip&&inPer(x,ref)).reduce((a,x)=>({sec:a.sec+x.sec,k:a.k+x.kcal}),{sec:0,k:0});
+const base=()=>daily()?sumP(ds(new Date())):{sec:0,k:0};
 const tot=()=>{const b=base();return{sec:b.sec+ses.sec,k:b.k+kcalNow(),b}};
 
 function parse(v){
@@ -284,7 +288,7 @@ ses.sec+=dt;ses.kj+=live.pow*dt/1000;
 if(!ses.hasD)ses.dist+=live.speed/3.6*dt;
 if(live.cad>0){ses.cadSum+=live.cad;ses.spdSum+=live.speed;ses.n++}
 ses.maxPow=Math.max(ses.maxPow,live.pow);
-const g=db.goals,t=tot(),w=daily()?' do dia':'';
+const g=db.goals,t=tot(),w=daily()?PER[per()].w:'';
 if(!ses.hitT&&t.sec>=g.min*60){ses.hitT=true;if(t.b.sec<g.min*60){beep();toast('Meta de tempo'+w+' batida!')}}
 if(!ses.hitK&&t.k>=g.kcal){ses.hitK=true;if(t.b.k<g.kcal){beep();toast('Meta de calorias'+w+' batida!')}}
 }
@@ -294,7 +298,7 @@ function renderLive(){
 const k=kcalNow(),g=db.goals,t=tot();
 $('time').textContent=clock(ses.sec);
 $('kcal').textContent=nf(k)+' kcal';
-$('goalTxt').innerHTML=daily()?`hoje: ${Math.floor(t.sec/60)}/${g.min} min<br>${nf(t.k)}/${g.kcal} kcal`:`meta: ${g.min} min<br>${g.kcal} kcal`;
+$('goalTxt').innerHTML=daily()?`${PER[per()].t}: ${Math.floor(t.sec/60)}/${g.min} min<br>${nf(t.k)}/${g.kcal} kcal`:`meta: ${g.min} min<br>${g.kcal} kcal`;
 [['rT',t.sec/(g.min*60)],['rK',t.k/g.kcal]].forEach(([id,v])=>{const e=$(id);e.setAttribute('stroke-dasharray',`${Math.min(100,v*100)} 100`);e.style.opacity=v>0?1:0});
 $('spd').textContent=nf(live.speed,1);$('cad').textContent=nf(live.cad);
 $('dst').textContent=nf(ses.dist/1000,2);$('pow').textContent=nf(live.pow);
@@ -312,13 +316,13 @@ if(s.sec<10){ses=newSes();armed=false;stopSim();$('bStart').textContent='Começa
 const rec={id:Date.now(),date:ds(new Date()),sec:Math.round(s.sec),kcal:k,km:+(s.dist/1000).toFixed(2),cad:s.n?Math.round(s.cadSum/s.n):0,spd:s.n?+(s.spdSum/s.n).toFixed(1):0,maxPow:Math.round(s.maxPow)};
 const before=db.sessions.filter(x=>x.sec>=60).slice(-1)[0];
 if(!s.test){db.sessions.push(rec);save()}
-const g=db.goals,dd=daily(),bb=dd?db.sessions.filter(x=>x.date===rec.date&&x!==rec).reduce((a,x)=>({sec:a.sec+x.sec,k:a.k+x.kcal}),{sec:0,k:0}):{sec:0,k:0};
+const g=db.goals,dd=daily(),P=PER[per()],bb=dd?sumP(rec.date,rec):{sec:0,k:0};
 const TS=bb.sec+rec.sec,TK=bb.k+k,was=bb.sec>=g.min*60&&bb.k>=g.kcal,beat=TS>=g.min*60&&TK>=g.kcal&&!was;
-const dayTxt=dd?`<p>Hoje: <b>${clock(TS)}</b> de ${g.min} min e <b>${nf(TK)}</b> de ${g.kcal} kcal.${TS<g.min*60||TK<g.kcal?' A meta do dia continua em andamento.':''}</p>`:'';
+const dayTxt=dd?`<p>${P.T}: <b>${clock(TS)}</b> de ${g.min} min e <b>${nf(TK)}</b> de ${g.kcal} kcal.${TS<g.min*60||TK<g.kcal?' A meta'+P.w+' continua em andamento.':''}</p>`:'';
 let cmp='';
 if(before&&before.kcal>0){const p=Math.round((k-before.kcal)/before.kcal*100);cmp=p>=0?`${p}% mais calorias que no treino anterior.`:`${-p}% menos calorias que no treino anterior. Tudo bem, o que conta é a sequência.`}
 const nMin=Math.ceil(g.min*1.1),nK=Math.ceil(g.kcal*1.1/5)*5;
-$('sum').innerHTML=`<div class="card"><h2 style="margin-top:0">${beat?(dd?'Meta do dia batida!':'Meta batida!'):s.test?'Treino de teste':'Treino salvo'}${s.test?' <span class="lab">(não salvo)</span>':''}</h2>
+$('sum').innerHTML=`<div class="card"><h2 style="margin-top:0">${beat?(dd?'Meta'+P.w+' batida!':'Meta batida!'):s.test?'Treino de teste':'Treino salvo'}${s.test?' <span class="lab">(não salvo)</span>':''}</h2>
 <p><b>${clock(rec.sec)}</b> · <b>${rec.kcal} kcal</b> · <b>${nf(rec.km,2)} km</b></p>
 ${dayTxt}${cmp?`<p>${esc(cmp)}</p>`:''}
 ${beat?`<p>Próximo desafio: <b>${nMin} min</b> e <b>${nK} kcal</b>.</p><button class="b sm" id="bUp" style="margin-top:8px">Aceitar nova meta</button>`:(dd?'':`<p class="lab">Meta: ${g.min} min e ${g.kcal} kcal.</p>`)}
@@ -354,8 +358,8 @@ $('gWk').value=need();
 renderCal();
 $('medals').innerHTML=MEDALS.map(n=>`<span class="${s.best>=n?'on':''}">${sw(n)}</span>`).join('');
 $('gMin').value=db.goals.min;$('gKcal').value=db.goals.kcal;
-$('mTreino').setAttribute('aria-pressed',!daily());$('mDia').setAttribute('aria-pressed',daily());
-$('modeTxt').textContent=daily()?'Os treinos do dia se somam. Pode salvar e voltar depois: a meta continua em andamento até meia-noite.':'Cada treino tem a sua própria meta, começando do zero.';
+[['mTreino','treino'],['mDia','dia'],['mSem','semana']].forEach(([id,m])=>$(id).setAttribute('aria-pressed',per()===m));
+$('modeTxt').textContent=per()==='dia'?'Os treinos do dia se somam. Pode salvar e voltar depois: a meta continua em andamento até meia-noite.':per()==='semana'?'Os treinos da semana (segunda a domingo) se somam. A meta continua em andamento até domingo.':'Cada treino tem a sua própria meta, começando do zero.';
 const L=db.sessions,mx=f=>L.reduce((a,b)=>b[f]>(a?.[f]??-1)?b:a,null);
 const r=[['Mais calorias','kcal',x=>x.kcal+' kcal'],['Mais tempo','sec',x=>clock(x.sec)],['Mais distância','km',x=>nf(x.km,2)+' km']];
 $('recs').innerHTML=L.length?r.map(([t,f,fm])=>{const x=mx(f);return `<div class="fr"><span>${t}</span><b>${fm(x)} <span class="lab">${esc(x.date.split('-').reverse().join('/'))}</span></b></div>`}).join(''):'<p class="lab">Seus recordes aparecem depois do primeiro treino.</p>';
@@ -398,7 +402,7 @@ $('bEnd').onclick=end;
 const setG=()=>{const m=Math.max(1,Math.round(+$('gMin').value||0)),k=Math.max(10,Math.round(+$('gKcal').value||0));if(m&&k){db.goals={...db.goals,min:m,kcal:k};save();renderLive()}};
 const setMode=m=>{db.goals={...db.goals,mode:m};save();renderMetas();renderLive()};
 $('gWk').addEventListener('change',()=>{const v=Math.min(7,Math.max(1,Math.round(+$('gWk').value||3)));db.goals={...db.goals,wk:v};save();renderMetas()});
-$('mTreino').onclick=()=>setMode('treino');$('mDia').onclick=()=>setMode('dia');
+$('mTreino').onclick=()=>setMode('treino');$('mDia').onclick=()=>setMode('dia');$('mSem').onclick=()=>setMode('semana');
 const RAW=[['speed','Velocidade',v=>nf(v,1)+' km/h'],['cad','Cadência',v=>nf(v)+' pedaladas/min'],['dist','Distância no painel',v=>nf(v/1000,2)+' km'],['res','Nível de carga',v=>nf(v,v%1?1:0)],['pow','Potência',v=>nf(v)+' W'],['kcal','Calorias no painel',v=>nf(v)+' kcal'],['kcalH','Calorias por hora',v=>nf(v)+' kcal/h'],['kcalM','Calorias por minuto',v=>nf(v)+' kcal/min'],['hr','Batimentos',v=>nf(v)+' bpm'],['met','MET (intensidade)',v=>nf(v,1)],['el','Tempo no painel',v=>clock(v)]];
 function renderRaw(){const has=RAW.filter(([k])=>raw[k]!=null);if(!has.length&&!('ctrl' in caps))return;
 const cp=('ctrl' in caps)?`<div class="fr"><span>A bike deixa o app mudar a carga?</span><b>${caps.ctrl===null?'não informou':caps.ctrl?'sim':'não'}</b></div>`+(caps.max!=null?`<div class="fr"><span>Faixa de carga</span><b>${nf(caps.min,caps.min%1?1:0)} a ${nf(caps.max,caps.max%1?1:0)}</b></div>`:''):'';
