@@ -37,7 +37,7 @@ button:disabled{opacity:.35;cursor:default}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 140px}
 .status{border-radius:18px;padding:12px 16px;font-size:15px;margin-bottom:12px;background:var(--card);border:1px solid var(--line)}
 .status.ok{background:#e3ecdf;border-color:var(--sage)}.status.err{background:#ffe1d5;border-color:var(--coral)}.status.warn{background:#faefcd;border-color:var(--yel)}
-#conn{margin-bottom:16px}
+#conn{margin-bottom:16px}#conn.re #bConn{flex-basis:100%;min-height:64px;font-size:18px}#conn.re #bAll{min-height:52px}
 .card,.live,.st{background:var(--card);border:1px solid var(--line)}
 .card{border-radius:22px;padding:20px;margin-bottom:16px}
 .card p{margin:4px 0}
@@ -130,6 +130,7 @@ summary{cursor:pointer;min-height:28px}
 <button class="b" id="bConn">Conectar bike</button>
 <button class="b b2" id="bAll">Ver todos os aparelhos</button>
 </div>
+<div class="card" id="recup" hidden><h2 style="margin-top:0">Treino recuperado</h2><p id="recupT"></p><p class="note">Reconecte a bike e pedale para continuar de onde parou. Se já terminou, toque em Encerrar e salvar.</p><button class="b b2 sm" id="bDesc" style="margin-top:12px">Descartar este treino</button></div>
 <div class="live">
 <p class="state" id="state" role="status"><i></i><span id="stateT">Pronto para começar</span></p>
 <span class="ml"><span class="ic" style="--c:var(--peach)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12.5" r="8"/><path d="M12 8v4.5l3 2M9.5 2h5"/></svg></span>Tempo</span>
@@ -196,7 +197,7 @@ summary{cursor:pointer;min-height:28px}
 <div class="row" style="margin-top:8px"><button class="b b2 sm" id="bRestore">Restaurar</button></div>
 </div>
 </section>
-<p class="note" style="text-align:center;margin-top:24px">Pedal · versão 13</p>
+<p class="note" style="text-align:center;margin-top:24px">Pedal · versão 14</p>
 <div class="toast" id="toast" hidden></div>
 </main>
 
@@ -208,7 +209,7 @@ let db={sessions:[],goals:{min:30,kcal:250}};
 // Guarda uma cópia única dos dados como estavam antes da versão 11.
 try{const o=localStorage.getItem(KEY);if(o&&!localStorage.getItem(KEY+'.antes-v11'))localStorage.setItem(KEY+'.antes-v11',o)}catch(e){}
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.sessions))db={sessions:s.sessions,goals:Object.assign(db.goals,s.goals||{}),music:s.music||null}}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){return false}};
 
 // Valores médios aproximados por porção comum; variam com tamanho e receita.
 const FOODS=[
@@ -242,6 +243,19 @@ let ses=null,sim=null,dev=null,gotData=false,armed=true;
 const prev={dist:null,kcal:null};
 function newSes(){return{sec:0,dist:0,kj:0,kcalBike:0,hasK:false,hasD:false,running:false,started:false,cadSum:0,spdSum:0,n:0,maxPow:0,hitT:false,hitK:false,test:!!sim,pm:[],gt:[],tk:[]}}
 ses=newSes();
+// Treino em andamento: fica numa chave separada dos treinos salvos e some quando o treino é encerrado.
+const DKEY=KEY+'.andamento';let draftAt=0,lost=false;
+function draft(){if(!ses.started||ses.test)return;draftAt=Date.now();try{localStorage.setItem(DKEY,JSON.stringify({at:draftAt,ses}))}catch(e){}}
+const dropDraft=()=>{try{localStorage.removeItem(DKEY)}catch(e){}};
+function recover(){
+try{const d=JSON.parse(localStorage.getItem(DKEY)),s=d&&d.ses;if(!s)return;
+if(!(s.sec>=10)||!Array.isArray(s.pm)||!Array.isArray(s.gt)||!Array.isArray(s.tk)||db.sessions.some(x=>x.id===s.id)){dropDraft();return}
+ses=Object.assign(newSes(),s,{running:false,started:true,test:false,auto:true});lost=true;
+const q=new Date(s.at||d.at),h=String(q.getHours()).padStart(2,'0')+':'+String(q.getMinutes()).padStart(2,'0');
+$('recupT').innerHTML=`<b>${clock(ses.sec)}</b> e <b>${nf(kcalNow())} kcal</b>, guardados ${when(ds(q))} às ${h}.`;
+$('recup').hidden=false;$('bStart').textContent='Retomar';$('bEnd').disabled=false;
+setStatus('Seu treino não se perdeu. Toque em Reconectar bike para continuar.','ok');
+}catch(e){}}
 // Calorias pela potência (~1 kcal por kJ de trabalho). O painel da ZU250 exagera; só usa o painel se não houver potência.
 const kcalNow=()=>ses.kj>0||!ses.hasK?ses.kj:ses.kcalBike;
 const per=()=>['dia','semana'].includes(db.goals.mode)?db.goals.mode:'treino';
@@ -249,7 +263,7 @@ const daily=()=>per()!=='treino';
 const PER={dia:{t:'hoje',w:' do dia',T:'Hoje',fim:'até meia-noite'},semana:{t:'semana',w:' da semana',T:'Nesta semana',fim:'até domingo'}};
 const inPer=(x,ref)=>per()==='dia'?x.date===ref:wkOf(x.date)===wkOf(ref);
 const sumP=(ref,skip)=>db.sessions.filter(x=>x!==skip&&inPer(x,ref)).reduce((a,x)=>({sec:a.sec+x.sec,k:a.k+x.kcal}),{sec:0,k:0});
-const base=()=>daily()?sumP(ds(new Date())):{sec:0,k:0};
+const base=()=>daily()?sumP(ses.day||ds(new Date())):{sec:0,k:0};
 const tot=()=>{const b=base();return{sec:b.sec+ses.sec,k:b.k+kcalNow(),b}};
 
 function parse(v){
@@ -279,7 +293,7 @@ if(r.speed!=null)live.speed=r.speed;
 if(r.cad!=null)live.cad=r.cad;
 if(r.pow!=null)live.pow=Math.max(0,r.pow);
 if(r.hr)live.hr=r.hr;
-if(armed&&!ses.started&&!ses.running&&live.cad>0)start();
+if(!ses.running&&live.cad>0&&(ses.started?ses.auto:armed))start();
 if(r.dist!=null){if(prev.dist!=null&&ses.running){let d=r.dist-prev.dist;if(d<0)d=r.dist;if(d<500){ses.dist+=d;ses.hasD=true}}prev.dist=r.dist}
 if(r.kcal!=null){if(prev.kcal!=null&&ses.running){let d=r.kcal-prev.kcal;if(d<0)d=r.kcal;if(d<50&&d>0){ses.kcalBike+=d;ses.hasK=true}}prev.kcal=r.kcal}
 }
@@ -287,36 +301,72 @@ if(r.kcal!=null){if(prev.kcal!=null&&ses.running){let d=r.kcal-prev.kcal;if(d<0)
 const U=n=>`0000${n.toString(16).padStart(4,'0')}-0000-1000-8000-00805f9b34fb`;
 const FTMS=U(0x1826),IBD=U(0x2ad2),HRS=U(0x180d),HRM=U(0x2a37);
 const errTxt=e=>{if(!e)return 'erro sem descrição';const t=[e.name,e.message,e.code].filter(x=>x!=null&&x!=='').join(' · ');return t||String(e)||'erro sem descrição'};
-async function connect(all){
+const onIbd=e=>onData(parse(e.target.value));
+const onHr=e=>{const v=e.target.value;live.hr=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1)};
+const linked=()=>!!(dev&&dev.gatt&&dev.gatt.connected);
+let linking=false,tryN=0,cutAt=0,connAt=0;
+// conectada no papel, mas sem mandar dados há 10 s: mostra o botão para religar
+const silent=()=>ses.started&&!ses.test&&linked()&&Date.now()-Math.max(live.at,connAt)>10000;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const limit=(p,ms)=>Promise.race([p,wait(ms).then(()=>{throw Error('a bike não respondeu')})]);
+function onLost(e){
+if(e.target!==dev||linking||Date.now()-cutAt<1500)return;
+live.speed=live.cad=live.pow=0;prev.dist=prev.kcal=null;
+if(ses.started&&!ses.test){lost=true;if(ses.running){pause();ses.auto=true;draft()}}
+$('conn').hidden=false;retry()}
+// tenta religar sozinho algumas vezes; o tempo sem conexão não conta no treino
+async function retry(){
+const d=dev,n=++tryN;if(!d)return;
+for(const w of [500,3000,6000]){
+setStatus('A bike desconectou. Tentando reconectar sozinho…','warn');
+await wait(w);if(n!==tryN||d!==dev||linked())return;
+if(document.hidden)return;
+if(await relink())return;if(n!==tryN)return}
+setStatus('Não consegui reconectar sozinho. Pedale para acordar a bike e toque em Reconectar bike.'+(ses.started?' Seu treino está guardado.':''),'warn')}
+async function relink(){
+if(linking||!dev)return false;linking=true;renderLive();
+const cut=()=>{cutAt=Date.now();try{dev.gatt.disconnect()}catch(x){}};
+try{if(linked())cut();await limit(link(),10000);return true}catch(e){cut();if(ses.started&&!ses.test){lost=true;if(ses.running){pause();ses.auto=true;draft()}}return false}finally{linking=false;renderLive()}}
+async function tapConn(){
+if(linking)return;
+if(!dev||!(lost||silent()))return connect(false);
+tryN++;setStatus('Reconectando a '+(dev.name||'bike')+'…');
+if(await relink())armed=true;else{dev=null;setStatus('Não consegui reconectar. Pedale para acordar a bike e toque em Reconectar bike para escolher na lista.'+(ses.started?' Seu treino está guardado.':''),'warn')}}
+async function connect(all){tryN++;
 if(!navigator.bluetooth){setStatus('Este navegador não tem Bluetooth. No iPhone, abra este app no navegador Bluefy (grátis na App Store). No Android, use o Chrome.','err');return}
 let step='abrir a lista de aparelhos';
 try{
 try{if(navigator.bluetooth.getAvailability&&!(await navigator.bluetooth.getAvailability())){setStatus('O Bluetooth parece desligado ou bloqueado. Ligue o Bluetooth e, em Ajustes > Bluefy, permita o Bluetooth.','err');return}}catch(e){}
-dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[FTMS,U(0x1816),HRS,U(0x1818)]}:{filters:[{services:[FTMS]}],optionalServices:[HRS]});
-dev.addEventListener('gattserverdisconnected',()=>{setStatus('A bike desconectou. Toque em Conectar bike de novo; o treino continua de onde parou.','warn');$('conn').hidden=false});
+const nd=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[FTMS,U(0x1816),HRS,U(0x1818)]}:{filters:[{services:[FTMS]}],optionalServices:[HRS]});
+dev=nd;dev.addEventListener('gattserverdisconnected',onLost);linking=true;
 step='conectar à '+(dev.name||'bike');setStatus('Conectando a '+(dev.name||'aparelho')+'…');
+await link(s=>step=s);armed=true;
+}catch(e){
+const t=errTxt(e);if(e&&e.mudo)return;
+if(e&&e.name==='NotFoundError'||/cancel/i.test(t))setStatus('Nenhuma bike escolhida ('+t+'). Se ela não apareceu na lista, pedale para acordar o painel e tente "Ver todos os aparelhos".','warn');
+else setStatus('Não consegui '+step+'. Detalhe: '+t+'. Tente "Ver todos os aparelhos". Se repetir, mande um print para o Claude.','err')}
+finally{linking=false;renderLive()}
+}
+async function link(on=()=>{}){
 const srv=await dev.gatt.connect();
-step='achar o serviço FTMS';
+on('achar o serviço FTMS');
 let svc;
 try{svc=await srv.getPrimaryService(FTMS)}catch(e){
 const l=await srv.getPrimaryServices().catch(()=>[]);
-setStatus('Este aparelho ('+(dev.name||'sem nome')+') não usa o padrão FTMS, então não consigo ler os dados. Serviços encontrados: '+(l.map(s=>s.uuid.slice(4,8)).join(', ')||'nenhum')+'. Mande um print disso para o Claude.','err');return}
-step='ler os dados da bike';
+setStatus('Este aparelho ('+(dev.name||'sem nome')+') não usa o padrão FTMS, então não consigo ler os dados. Serviços encontrados: '+(l.map(s=>s.uuid.slice(4,8)).join(', ')||'nenhum')+'. Mande um print disso para o Claude.','err');throw Object.assign(Error('sem FTMS'),{mudo:true})}
+on('ler os dados da bike');
 const ch=await svc.getCharacteristic(IBD);
-ch.addEventListener('characteristicvaluechanged',e=>onData(parse(e.target.value)));
+ch.addEventListener('characteristicvaluechanged',onIbd);
 await ch.startNotifications();
 try{const fv=await(await svc.getCharacteristic(U(0x2acc))).readValue();const t=fv.getUint32(4,true);caps.ctrl=!!(t&4);caps.lvlTarget=!!(t&2)}catch(e){caps.ctrl=null}
 try{const rv=await(await svc.getCharacteristic(U(0x2ad6))).readValue();caps.min=rv.getInt16(0,true)/10;caps.max=rv.getInt16(2,true)/10;caps.inc=rv.getUint16(4,true)/10}catch(e){}
 renderRaw();
-try{const hc=await(await srv.getPrimaryService(HRS)).getCharacteristic(HRM);hc.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;live.hr=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1)});await hc.startNotifications()}catch(e){}
-stopSim();armed=true;
-setStatus('Conectado: '+(dev.name||'bike')+'. O treino começa sozinho quando você pedalar.','ok');
+try{const hc=await(await srv.getPrimaryService(HRS)).getCharacteristic(HRM);hc.addEventListener('characteristicvaluechanged',onHr);await hc.startNotifications()}catch(e){}
+if(sim){stopSim();ses=newSes();$('bStart').textContent='Começar';$('bEnd').disabled=true}
+prev.dist=prev.kcal=null;gotData=false;lost=false;connAt=Date.now();tryN++;
+setStatus('Conectado: '+(dev.name||'bike')+'. '+(ses.started?(ses.auto?'O treino continua quando você pedalar.':'Toque em Retomar para continuar o treino.'):'O treino começa sozinho quando você pedalar.'),'ok');
 $('conn').hidden=true;
-setTimeout(()=>{if(!gotData)setStatus('Conectado, mas ainda sem dados. Pedale um pouco e confira se o app ZiYou Club está fechado.','warn')},8000);
-}catch(e){
-const t=errTxt(e);
-if(e&&e.name==='NotFoundError'||/cancel/i.test(t))setStatus('Nenhuma bike escolhida ('+t+'). Se ela não apareceu na lista, pedale para acordar o painel e tente "Ver todos os aparelhos".','warn');
-else setStatus('Não consegui '+step+'. Detalhe: '+t+'. Tente "Ver todos os aparelhos". Se repetir, mande um print para o Claude.','err')}
+setTimeout(()=>{if(!gotData&&linked())setStatus('Conectado, mas ainda sem dados. Pedale um pouco e confira se o app ZiYou Club está fechado.','warn')},8000);
 }
 
 function startSim(){
@@ -327,9 +377,10 @@ setStatus('Modo teste: dados inventados, só para ver o app funcionando. Este tr
 function stopSim(){if(sim){clearInterval(sim);sim=null}}
 
 function start(){
-if(!ses.started){ses.started=true;keepAwake()}
+if(!ses.started){ses.started=true;ses.id=Date.now()}
+keepAwake();ses.auto=false;ses.day=ds(new Date());$('recup').hidden=true;
 ses.running=true;$('bStart').textContent='Pausar';$('bEnd').disabled=false;$('sum').hidden=true}
-function pause(){ses.running=false;$('bStart').textContent='Retomar'}
+function pause(){ses.running=false;$('bStart').textContent='Retomar';draft()}
 
 let last=performance.now();
 setInterval(()=>{
@@ -339,24 +390,27 @@ if(ses.running){
 const mi=Math.floor(ses.sec/60);ses.sec+=dt;ses.kj+=live.pow*dt/1000;
 if(!ses.hasD)ses.dist+=live.speed/3.6*dt;
 if(live.cad>0){ses.cadSum+=live.cad;ses.spdSum+=live.speed;ses.n++}
-ses.maxPow=Math.max(ses.maxPow,live.pow);
+ses.maxPow=Math.max(ses.maxPow,live.pow);ses.day=ds(new Date());ses.at=Date.now();
 while(ses.pm.length<=mi){ses.pm.push(0);ses.gt.push(0)}
 if(Date.now()-live.at<=3000)ses.gt[mi]+=dt;
 const kn=kcalNow();ses.pm[mi]+=Math.max(0,kn-(ses.kLast||0));ses.kLast=kn;
 while(kn>=(ses.tk.length+1)*5)ses.tk.push(Math.round(ses.sec));
+if(Date.now()-draftAt>=5000)draft();
 const g=db.goals,t=tot(),w=daily()?PER[per()].w:'';
 if(!ses.hitT&&t.sec>=g.min*60){ses.hitT=true;if(t.b.sec<g.min*60){beep();toast('Meta de tempo'+w+' batida!')}}
 if(!ses.hitK&&t.k>=g.kcal){ses.hitK=true;if(t.b.k<g.kcal){beep();toast('Meta de calorias'+w+' batida!')}}
 }
 renderLive()},500);
 
+const re0=()=>lost&&!linked()||silent();
 function renderLive(){
 const k=kcalNow(),g=db.goals,t=tot();
 $('time').textContent=clock(ses.sec);
-const mudo=ses.running&&Date.now()-live.at>3000,sT=ses.running?(ses.test?'Gravando teste':'Gravando')+(mudo?', sem dados da bike':''):ses.started?'Pausado':'Pronto para começar';
+const mudo=ses.running&&Date.now()-live.at>3000,sT=ses.running?(ses.test?'Gravando teste':'Gravando')+(mudo?', sem dados da bike':''):ses.started?(lost&&!linked()?'Pausado, bike desconectada':'Pausado'):'Pronto para começar';
 if($('stateT').textContent!==sT)$('stateT').textContent=sT;
 $('state').className='state '+(ses.running?'rec':ses.started?'pau':'');
-$('bStart').classList.toggle('go',!ses.running);$('bStart').classList.toggle('b2',ses.running);
+const re=re0();if(linked())$('conn').hidden=!re;$('conn').className='row'+(re?' re':'');$('bConn').textContent=re?(linking?'Reconectando…':'Reconectar bike'):'Conectar bike';$('bConn').disabled=linking;$('bConn').classList.toggle('go',re);
+const go=!ses.running&&!re;$('bStart').classList.toggle('go',go);$('bStart').classList.toggle('b2',!go);
 $('idle').hidden=ses.started;
 const pl={dia:'Hoje: ',semana:'Na semana: '}[per()]||'';
 $('kcal').textContent=nf(k);$('kU').textContent=daily()?'kcal':`/ ${nf(g.kcal)} kcal`;
@@ -376,10 +430,11 @@ else $('food').textContent='Pedale para ver quanto já gastou em comida';
 function end(){
 const s=ses,k=Math.round(kcalNow());
 pause();
-if(s.sec<10){ses=newSes();armed=false;stopSim();$('bStart').textContent='Começar';$('bEnd').disabled=true;toast('Treino curto demais, não foi salvo');return}
-const rec={id:Date.now(),date:ds(new Date()),sec:Math.round(s.sec),kcal:k,km:+(s.dist/1000).toFixed(2),cad:s.n?Math.round(s.cadSum/s.n):0,spd:s.n?+(s.spdSum/s.n).toFixed(1):0,maxPow:Math.round(s.maxPow),pm:pmReal(s),tk:s.tk};
+$('recup').hidden=true;
+if(s.sec<10){if(!s.test)dropDraft();ses=newSes();armed=false;stopSim();$('bStart').textContent='Começar';$('bEnd').disabled=true;toast('Treino curto demais, não foi salvo');return}
+const rec={id:s.id||Date.now(),date:s.day||ds(new Date()),sec:Math.round(s.sec),kcal:k,km:+(s.dist/1000).toFixed(2),cad:s.n?Math.round(s.cadSum/s.n):0,spd:s.n?+(s.spdSum/s.n).toFixed(1):0,maxPow:Math.round(s.maxPow),pm:pmReal(s),tk:s.tk};
 const before=db.sessions.filter(x=>x.sec>=60).slice(-1)[0];
-if(!s.test){db.sessions.push(rec);save()}
+if(!s.test){db.sessions.push(rec);if(!save()){db.sessions.pop();$('recup').hidden=true;setStatus('O navegador não deixou salvar. O treino continua aberto. Não feche a página e tente encerrar de novo.','err');return}dropDraft()}
 const g=db.goals,dd=daily(),P=PER[per()],bb=dd?sumP(rec.date,rec):{sec:0,k:0};
 const TS=bb.sec+rec.sec,TK=bb.k+k,was=bb.sec>=g.min*60&&bb.k>=g.kcal,beat=TS>=g.min*60&&TK>=g.kcal&&!was;
 const dayTxt=dd?`<p>${P.T}: <b>${clock(TS)}</b> de ${g.min} min e <b>${nf(TK)}</b> de ${g.kcal} kcal.${TS<g.min*60||TK<g.kcal?' A meta'+P.w+' continua em andamento.':''}</p>`:'';
@@ -528,11 +583,16 @@ $('cmpK').addEventListener('change',()=>{cmpK=+$('cmpK').value;renderCmp()});
 // ---------- eventos
 const tabs=['treino','metas','hist'];
 tabs.forEach(t=>$('t-'+t).onclick=()=>tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('v-'+x).hidden=x!==t}));
-$('bConn').onclick=()=>{try{ac=ac||new AudioContext()}catch(e){}connect(false)};
+$('bConn').onclick=()=>{try{ac=ac||new AudioContext()}catch(e){}tapConn()};
 $('bAll').onclick=()=>connect(true);
 $('bSim').onclick=()=>{try{ac=ac||new AudioContext()}catch(e){}startSim()};
 $('bStart').onclick=()=>{try{ac=ac||new AudioContext()}catch(e){}ses.running?pause():start()};
 $('bEnd').onclick=end;
+$('bDesc').onclick=()=>{const b=$('bDesc');if(!b.dataset.c){b.dataset.c=1;b.textContent='Tocar de novo para descartar';return}
+dropDraft();ses=newSes();lost=false;armed=true;delete b.dataset.c;b.textContent='Descartar este treino';$('recup').hidden=true;$('bStart').textContent='Começar';$('bEnd').disabled=true;setStatus('Treino descartado. Os treinos já salvos continuam no Histórico.');renderAll()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){draft();return}
+if(ses.running)keepAwake();if(dev&&!linked()&&!linking&&(lost||!$('conn').hidden))retry()});
+addEventListener('pagehide',draft);
 const setG=()=>{const m=Math.max(1,Math.round(+$('gMin').value||0)),k=Math.max(10,Math.round(+$('gKcal').value||0));if(m&&k){db.goals={...db.goals,min:m,kcal:k};save();renderLive()}};
 const setMode=m=>{db.goals={...db.goals,mode:m};save();renderMetas();renderLive()};
 $('gWk').addEventListener('change',()=>{const v=Math.min(7,Math.max(1,Math.round(+$('gWk').value||3)));db.goals={...db.goals,wk:v};save();renderMetas()});
@@ -545,6 +605,7 @@ $('gMin').addEventListener('change',setG);$('gKcal').addEventListener('change',s
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(db));toast('Backup copiado')}catch(e){toast('Não deu para copiar neste navegador')}};
 $('bRestore').onclick=()=>{try{const s=JSON.parse($('restore').value);if(!Array.isArray(s.sessions))throw 0;db={sessions:s.sessions,goals:Object.assign({min:30,kcal:250},s.goals||{}),music:s.music||db.music||null};save();renderAll();$('restore').value='';toast('Backup restaurado')}catch(e){toast('Esse texto não é um backup válido')}};
 if(!navigator.bluetooth)setStatus('Este navegador não tem Bluetooth. No iPhone, abra o app no navegador Bluefy (grátis na App Store). Enquanto isso, dá para usar "Testar sem a bike".','warn');
+recover();
 renderAll();
 }
 </script>
