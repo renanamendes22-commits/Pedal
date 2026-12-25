@@ -134,7 +134,7 @@ summary{cursor:pointer;min-height:28px}
 <div id="hojeBox"></div>
 <div class="card" style="margin-top:16px">
 <h2 style="margin-top:0">Cópia de segurança</h2>
-<p class="note">Os treinos, a proteína e a academia ficam guardados só neste navegador. De vez em quando, copie o backup e cole numa nota.</p>
+<p class="note">Os treinos, a proteína e a academia ficam guardados só neste navegador. De vez em quando, copie o backup e cole numa nota. Restaurar só acrescenta o que falta: nenhum treino ou refeição é apagado.</p>
 <div class="row" style="margin-top:8px"><button class="b b2 sm" id="bCopy">Copiar backup</button></div>
 <label for="restore">Restaurar backup</label>
 <textarea id="restore" rows="3" placeholder="Cole aqui o texto do backup"></textarea>
@@ -209,16 +209,16 @@ summary{cursor:pointer;min-height:28px}
 </section>
 <section id="v-prot" hidden></section>
 <section id="v-acad" hidden></section>
-<p class="note" style="text-align:center;margin-top:24px">Pedal+ · versão 17</p>
+<p class="note" style="text-align:center;margin-top:24px">Pedal+ · versão 18</p>
 <div class="toast" id="toast" hidden></div>
 </main>
 
-<script src="tabela.js?v=17"></script>
-<script src="leitor.js?v=17"></script>
-<script src="proteina.js?v=17"></script>
-<script src="ficha.js?v=17"></script>
-<script src="academia.js?v=17"></script>
-<script src="hoje.js?v=17"></script>
+<script src="tabela.js?v=18"></script>
+<script src="leitor.js?v=18"></script>
+<script src="proteina.js?v=18"></script>
+<script src="ficha.js?v=18"></script>
+<script src="academia.js?v=18"></script>
+<script src="hoje.js?v=18"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -226,7 +226,13 @@ const KEY='pedal.v1';
 let db={sessions:[],goals:{min:30,kcal:250}};
 // Guarda uma cópia única dos dados como estavam antes da versão 11.
 try{const o=localStorage.getItem(KEY);if(o&&!localStorage.getItem(KEY+'.antes-v11'))localStorage.setItem(KEY+'.antes-v11',o)}catch(e){}
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.sessions))db={sessions:s.sessions,goals:Object.assign(db.goals,s.goals||{}),music:s.music||null}}catch(e){}
+// Um treino só entra se tiver o básico certo; um com defeito deixaria o Histórico em branco.
+const treinoOk=x=>!!x&&typeof x==='object'&&/^[\w.-]{1,40}$/.test(String(x.id??''))&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&!isNaN(new Date(x.date+'T12:00'))&&['sec','kcal','km'].every(k=>typeof x[k]==='number'&&isFinite(x[k])&&x[k]>=0);
+// Relê o que está guardado. Chamado antes de cada mudança, para não gravar por cima do que outra aba salvou.
+function sync(){try{const t=localStorage.getItem(KEY),s=JSON.parse(t);if(!s||!Array.isArray(s.sessions))return;
+const bons=s.sessions.filter(treinoOk);if(bons.length<s.sessions.length&&!localStorage.getItem(KEY+'.quebrado'))localStorage.setItem(KEY+'.quebrado',t);
+db={sessions:bons,goals:Object.assign({min:30,kcal:250},s.goals||{}),music:s.music||null}}catch(e){}}
+sync();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){return false}};
 
 // Valores médios aproximados por porção comum; variam com tamanho e receita.
@@ -396,7 +402,7 @@ function stopSim(){if(sim){clearInterval(sim);sim=null}}
 
 function start(){
 if(!ses.started){ses.started=true;ses.id=Date.now()}
-keepAwake();ses.auto=false;ses.day=ds(new Date());$('recup').hidden=true;
+keepAwake();ses.auto=ses.parou=false;ses.idle=0;ses.day=ds(new Date());$('recup').hidden=true;
 ses.running=true;$('bStart').textContent='Pausar';$('bEnd').disabled=false;$('sum').hidden=true}
 function pause(){ses.running=false;$('bStart').textContent='Retomar';draft()}
 
@@ -407,6 +413,9 @@ if(Date.now()-live.at>3000){live.speed=0;live.cad=0;live.pow=0}
 if(ses.running){
 const mi=Math.floor(ses.sec/60);ses.sec+=dt;ses.kj+=live.pow*dt/1000;
 if(!ses.hasD)ses.dist+=live.speed/3.6*dt;
+if(!ses.test&&ses.n){ses.idle=live.cad>0?0:(ses.idle||0)+dt;
+// 10 s sem pedalar: pausa e devolve esses segundos, para o tempo do treino ser só o pedalado
+if(ses.idle>=10){ses.sec=Math.max(0,ses.sec-ses.idle);ses.idle=0;ses.parou=true;pause();ses.auto=true;draft();renderLive();return}}
 if(live.cad>0){ses.cadSum+=live.cad;ses.spdSum+=live.speed;ses.n++}
 ses.maxPow=Math.max(ses.maxPow,live.pow);ses.day=ds(new Date());ses.at=Date.now();
 while(ses.pm.length<=mi){ses.pm.push(0);ses.gt.push(0)}
@@ -424,7 +433,7 @@ const re0=()=>lost&&!linked()||silent();
 function renderLive(){
 const k=kcalNow(),g=db.goals,t=tot();
 $('time').textContent=clock(ses.sec);
-const mudo=ses.running&&Date.now()-live.at>3000,sT=ses.running?(ses.test?'Gravando teste':'Gravando')+(mudo?', sem dados da bike':''):ses.started?(lost&&!linked()?'Pausado, bike desconectada':'Pausado'):'Pronto para começar';
+const mudo=ses.running&&Date.now()-live.at>3000,sT=ses.running?(ses.test?'Gravando teste':'Gravando')+(mudo?', sem dados da bike':''):ses.started?(lost&&!linked()?'Pausado, bike desconectada':ses.auto&&ses.parou?'Pausado, volta quando você pedalar':'Pausado'):'Pronto para começar';
 if($('stateT').textContent!==sT)$('stateT').textContent=sT;
 $('state').className='state '+(ses.running?'rec':ses.started?'pau':'');
 const re=re0();if(linked())$('conn').hidden=!re;$('conn').className='row'+(re?' re':'');$('bConn').textContent=re?(linking?'Reconectando…':'Reconectar bike'):'Conectar bike';$('bConn').disabled=linking;$('bConn').classList.toggle('go',re);
@@ -451,8 +460,10 @@ pause();
 $('recup').hidden=true;
 if(s.sec<10){if(!s.test)dropDraft();ses=newSes();armed=false;stopSim();$('bStart').textContent='Começar';$('bEnd').disabled=true;toast('Treino curto demais, não foi salvo');return}
 const rec={id:s.id||Date.now(),date:s.day||ds(new Date()),sec:Math.round(s.sec),kcal:k,km:+(s.dist/1000).toFixed(2),cad:s.n?Math.round(s.cadSum/s.n):0,spd:s.n?+(s.spdSum/s.n).toFixed(1):0,maxPow:Math.round(s.maxPow),pm:pmReal(s),tk:s.tk};
+sync();const igual=s.test?-1:db.sessions.findIndex(x=>x.id===rec.id),velho=db.sessions;   // o mesmo treino encerrado em duas abas conta uma vez só
+if(igual>=0){if(db.sessions[igual].sec>rec.sec)Object.assign(rec,db.sessions[igual]);db.sessions=db.sessions.filter((x,i)=>i!==igual)}
 const before=db.sessions.filter(x=>x.sec>=60).slice(-1)[0];
-if(!s.test){db.sessions.push(rec);if(!save()){db.sessions.pop();$('recup').hidden=true;setStatus('O navegador não deixou salvar. O treino continua aberto. Não feche a página e tente encerrar de novo.','err');return}dropDraft()}
+if(!s.test){db.sessions=[...db.sessions,rec];if(!save()){db.sessions=velho;$('recup').hidden=true;setStatus('O navegador não deixou salvar. O treino continua aberto. Não feche a página e tente encerrar de novo.','err');return}dropDraft()}
 const g=db.goals,dd=daily(),P=PER[per()],bb=dd?sumP(rec.date,rec):{sec:0,k:0};
 const TS=bb.sec+rec.sec,TK=bb.k+k,was=bb.sec>=g.min*60&&bb.k>=g.kcal,beat=TS>=g.min*60&&TK>=g.kcal&&!was;
 const dayTxt=dd?`<p>${P.T}: <b>${clock(TS)}</b> de ${g.min} min e <b>${nf(TK)}</b> de ${g.kcal} kcal.${TS<g.min*60||TK<g.kcal?' A meta'+P.w+' continua em andamento.':''}</p>`:'';
@@ -468,7 +479,7 @@ ${cpTxt?`<h2>Comparativo</h2>${cpTxt}`:''}${ch?`<h2>Seu desempenho</h2>${ch}`:''
 <h2>Isso equivale a</h2><div class="foods">${FOODS.map(f=>`<div class="fr"><span>${esc(f.n)}</span><b>${nf(Math.round(k/f.k*10)/10,1)}</b></div>`).join('')}</div>
 <p class="note">Valores médios aproximados, só para ter noção. As calorias são calculadas pela potência da bike e também são estimativa.</p></div>`;
 $('sum').hidden=false;
-if(beat)$('bUp').onclick=()=>{db.goals={...db.goals,min:nMin,kcal:nK};save();renderMetas();renderLive();toast('Nova meta salva')};
+if(beat)$('bUp').onclick=()=>{sync();db.goals={...db.goals,min:nMin,kcal:nK};save();renderMetas();renderLive();toast('Nova meta salva')};
 ses=newSes();armed=false;prev.dist=prev.kcal=null;$('bStart').textContent='Começar';$('bEnd').disabled=true;
 if(sim)stopSim(),setStatus('Teste encerrado. Toque em Conectar bike para treinar de verdade.');
 renderAll();$('sum').scrollIntoView({behavior:'smooth'});
@@ -535,7 +546,7 @@ const G=[];for(const x of [...db.sessions].reverse()){const w=wkOf(x.date),g=G.f
 $('hist').innerHTML=G.length?G.map(g=>`<h3 class="wkh">${wkName(g.w)}</h3><div class="card wkg">${g.L.map(x=>`<div class="h"><div class="ht"><div><b>Treino de ${DIA[new Date(x.date+'T12:00').getDay()]}</b><span class="lab">${esc(x.date.split('-').reverse().join('/'))}</span></div><div><b>${nf(x.kcal)} kcal</b><span class="lab">${clock(x.sec)}</span></div></div><details${hasChart(x)?` data-ch="${x.id}"`:''}><summary>${hasChart(x)?'Ver gráfico e detalhes':'Ver detalhes'}</summary><div class="fr"><span>Distância</span><b>${nf(x.km,2)} km</b></div><div class="fr"><span>Cadência média</span><b>${x.cad} ped/min</b></div>${hasChart(x)?'<div class="ch"></div>':'<p class="note">'+(Array.isArray(x.pm)?'Sem gráfico: este treino não tem minutos suficientes com dados da bike.':'Sem gráfico: este treino guardou só o resultado final, sem os pontos de cada minuto. Por isso não dá para mostrar como ele variou.')+'</p>'}<button class="b b2 sm" data-del="${x.id}">Apagar treino</button></details></div>`).join('')}</div>`).join(''):'<p class="lab">Nenhum treino salvo ainda.</p>';
 }
 $('hist').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;
-if(b.dataset.c){db.sessions=db.sessions.filter(x=>String(x.id)!==b.dataset.del);save();renderAll()}else{b.dataset.c=1;b.textContent='Tocar de novo para apagar'}});
+if(b.dataset.c){sync();db.sessions=db.sessions.filter(x=>String(x.id)!==b.dataset.del);save();renderAll()}else{b.dataset.c=1;b.textContent='Tocar de novo para apagar'}});
 $('hist').addEventListener('toggle',e=>{const d=e.target;if(!d.open||!d.dataset.ch)return;const x=db.sessions.find(x=>String(x.id)===d.dataset.ch);if(x)d.querySelector('.ch').innerHTML=chartHtml(x)},true);
 function renderAll(){renderMetas();renderHist();renderCmp();renderLive()}
 
@@ -614,11 +625,13 @@ $('bEnd').onclick=end;
 $('bDesc').onclick=()=>{const b=$('bDesc');if(!b.dataset.c){b.dataset.c=1;b.textContent='Tocar de novo para descartar';return}
 dropDraft();ses=newSes();lost=false;armed=true;delete b.dataset.c;b.textContent='Descartar este treino';$('recup').hidden=true;$('bStart').textContent='Começar';$('bEnd').disabled=true;setStatus('Treino descartado. Os treinos já salvos continuam no Histórico.');renderAll()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){draft();return}
+sync();renderAll();
 if(ses.running)keepAwake();if(dev&&!linked()&&!linking&&(lost||!$('conn').hidden))retry()});
 addEventListener('pagehide',draft);
-const setG=()=>{const m=Math.max(1,Math.round(+$('gMin').value||0)),k=Math.max(10,Math.round(+$('gKcal').value||0));if(m&&k){db.goals={...db.goals,min:m,kcal:k};save();renderLive()}};
-const setMode=m=>{db.goals={...db.goals,mode:m};save();renderMetas();renderLive()};
-$('gWk').addEventListener('change',()=>{const v=Math.min(7,Math.max(1,Math.round(+$('gWk').value||3)));db.goals={...db.goals,wk:v};save();renderMetas()});
+addEventListener('storage',e=>{if(e.key===KEY){sync();renderAll()}});
+const setG=()=>{const m=Math.max(1,Math.round(+$('gMin').value||0)),k=Math.max(10,Math.round(+$('gKcal').value||0));if(m&&k){sync();db.goals={...db.goals,min:m,kcal:k};save();renderLive()}};
+const setMode=m=>{sync();db.goals={...db.goals,mode:m};save();renderMetas();renderLive()};
+$('gWk').addEventListener('change',()=>{const v=Math.min(7,Math.max(1,Math.round(+$('gWk').value||3)));sync();db.goals={...db.goals,wk:v};save();renderMetas()});
 $('mTreino').onclick=()=>setMode('treino');$('mDia').onclick=()=>setMode('dia');$('mSem').onclick=()=>setMode('semana');
 const RAW=[['speed','Velocidade',v=>nf(v,1)+' km/h'],['cad','Cadência',v=>nf(v)+' pedaladas/min'],['dist','Distância no painel',v=>nf(v/1000,2)+' km'],['res','Nível de carga',v=>nf(v,v%1?1:0)],['pow','Potência',v=>nf(v)+' W'],['kcal','Calorias no painel',v=>nf(v)+' kcal'],['kcalH','Calorias por hora',v=>nf(v)+' kcal/h'],['kcalM','Calorias por minuto',v=>nf(v)+' kcal/min'],['hr','Batimentos',v=>nf(v)+' bpm'],['met','MET (intensidade)',v=>nf(v,1)],['el','Tempo no painel',v=>clock(v)]];
 function renderRaw(){const has=RAW.filter(([k])=>raw[k]!=null);if(!has.length&&!('ctrl' in caps))return;
@@ -626,7 +639,12 @@ const cp=('ctrl' in caps)?`<div class="fr"><span>A bike deixa o app mudar a carg
 $('rawList').innerHTML=cp+has.map(([k,n,f])=>`<div class="fr"><span>${n}</span><b>${esc(f(raw[k]))}</b></div>`).join('')+`<div class="fr"><span>Calorias do treino contadas pela bike</span><b>${ses.hasK?nf(ses.kcalBike):'—'}</b></div><div class="fr"><span>Calorias do treino pela potência</span><b>${nf(ses.kj)}</b></div><p class="note">O app calcula as calorias pela potência, porque o número do painel da bike sai exagerado. Só usa o painel se a bike não enviar a potência.</p>`}
 $('gMin').addEventListener('change',setG);$('gKcal').addEventListener('change',setG);
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify({...db,...(window.Proteina?{proteina:Proteina.dados()}:{}),...(window.Academia?{academia:Academia.dados()}:{})}));toast('Backup copiado')}catch(e){toast('Não deu para copiar neste navegador')}};
-$('bRestore').onclick=()=>{try{const s=JSON.parse($('restore').value);if(s.app==='proteina'&&window.Proteina){Proteina.juntar(s);window.Hoje?.desenhar();$('restore').value='';toast('Proteína restaurada. Os treinos não mudaram');return}if(!Array.isArray(s.sessions))throw 0;if(s.proteina&&window.Proteina)Proteina.juntar(s.proteina);if(s.academia&&window.Academia)Academia.juntar(s.academia);db={sessions:s.sessions,goals:Object.assign({min:30,kcal:250},s.goals||{}),music:s.music||db.music||null};save();renderAll();window.Hoje?.desenhar();$('restore').value='';toast('Backup restaurado')}catch(e){toast('Esse texto não é um backup válido')}};
+$('bRestore').onclick=()=>{try{const s=JSON.parse($('restore').value);if(s.app==='proteina'&&window.Proteina){Proteina.juntar(s);window.Hoje?.desenhar();$('restore').value='';toast('Proteína restaurada. Os treinos não mudaram');return}if(!Array.isArray(s.sessions))throw 0;
+// confere tudo antes de gravar qualquer coisa; restaurar só acrescenta, nunca apaga
+const bons=s.sessions.filter(treinoOk).map(x=>{const y={...x};if(y.pm&&!(Array.isArray(y.pm)&&y.pm.every(v=>v===null||isFinite(v))))delete y.pm;if(y.tk&&!(Array.isArray(y.tk)&&y.tk.every(v=>isFinite(v))))delete y.tk;return y}),ruins=s.sessions.length-bons.length;if(ruins&&!bons.length)throw 0;
+if(s.proteina&&window.Proteina)Proteina.juntar(s.proteina);if(s.academia&&window.Academia)Academia.juntar(s.academia);sync();const tem=new Set(db.sessions.map(x=>String(x.id))),novos=bons.filter(x=>!tem.has(String(x.id))&&tem.add(String(x.id)));
+if(!db.sessions.length&&s.goals)db.goals=Object.assign({min:30,kcal:250},s.goals);
+db.sessions=[...db.sessions,...novos].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(+a.id||0)-(+b.id||0));db.music=db.music||s.music||null;if(!save()){sync();toast('O navegador não deixou salvar. Os treinos da bike não mudaram');return}renderAll();window.Hoje?.desenhar();$('restore').value='';toast('Backup restaurado. '+(novos.length?novos.length+(novos.length>1?' treinos da bike voltaram':' treino da bike voltou'):'Nenhum treino da bike faltava')+(ruins?'. '+ruins+' com defeito ficou de fora':''))}catch(e){toast('Esse texto não é um backup válido')}};
 if(!navigator.bluetooth)setStatus('Este navegador não tem Bluetooth. No iPhone, abra o app no navegador Bluefy (grátis na App Store). Enquanto isso, dá para usar "Testar sem a bike".','warn');
 recover();
 renderAll();

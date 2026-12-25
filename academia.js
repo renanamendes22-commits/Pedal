@@ -130,7 +130,7 @@ if(erros.length){msg(`Não entendi esta linha: “${erros[0].slice(0,80)}”. Na
 if(!n){msg('Escreva pelo menos um dia com um exercício. Nada foi mudado.',1);return}
 st.plano=plano;editando=padrao=false;if(salvar()){$('tFicha').blur();msg(`Ficha salva: ${n} ${n>1?'dias':'dia'} de treino.`);desenhar()}};
 ler();desenhar();
-let ontem=hoje();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ontem!==hoje()){ontem=hoje();desenhar();treino()}});
+let ontem=hoje();document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(ontem!==hoje()){ontem=hoje();ler();desenhar();treino()}else if(!raiz.activeElement){ler();desenhar()}});
 addEventListener('storage',e=>{if(e.key===KEY){ler();desenhar()}});
 window.Academia={desenhar,plano:()=>st.plano,dados:()=>padrao?{...st,plano:{}}:st,juntar(j){st=F.juntar(padrao?{...st,plano:{}}:st,j);comFicha();editando=false;const ok=salvar();desenhar();return ok}};
 }

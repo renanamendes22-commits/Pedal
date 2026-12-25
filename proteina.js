@@ -58,6 +58,7 @@ select{font:inherit;color:inherit;font-size:16px;width:100%;min-height:50px;bord
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chips button{border:1px solid var(--edge);background:none;border-radius:18px;min-height:44px;padding:8px 14px;font-size:15px;text-align:start;cursor:pointer}
 .man{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:8px}.man .b{min-height:50px;font-size:16px}
 .ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;grid-column:1/-1}.ck input{width:22px;height:22px;accent-color:#6f9a00;flex:none}
+.rep button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 0;background:none;border:0;border-top:1px solid var(--line);font-size:16px;text-align:start;cursor:pointer}.rep button:first-child{border-top:0}.rep span{overflow-wrap:anywhere}.rep b{flex:none;font-weight:600;background:var(--sage);border-radius:99px;padding:6px 12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .toast{display:flex;align-items:center;gap:16px;padding:8px 10px 8px 22px;min-height:56px}.toast button{border:0;background:none;color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 12px;cursor:pointer}
 </style>
 <section class="card" id="primeira" hidden>
@@ -83,6 +84,7 @@ select{font:inherit;color:inherit;font-size:16px;width:100%;min-height:50px;bord
 <button class="b" type="submit" id="bAdd" style="width:100%">Somar</button>
 </form>
 <p class="msg" id="msg" role="status"></p>
+<div id="rep" hidden><h3 style="margin-bottom:8px">Repetir</h3><div class="rep" id="repL"></div></div>
 </section>
 
 <section class="card"><h2>Hoje</h2><div id="items"></div></section>
@@ -128,7 +130,7 @@ function mudarDia(d,L){if(L.length)st.dias[d]=L;else delete st.dias[d];salvar();
 
 // ---- escrever a comida
 let manual={};
-const lidos=()=>Leitor.separar($('txt').value).map(t=>({t,...(t in manual?manual[t]:Leitor.ler(t,st))}));
+const lidos=()=>$('txt').value.split('\n').flatMap(l=>Leitor.separar(l)).flatMap(t=>t in manual?[t]:Leitor.expandir(t,st)).map(t=>({t,...(t in manual?manual[t]:Leitor.ler(t,st))}));
 const PEDE={peso:'Falta o peso, como “150 g”',qual:'Qual destes?',nada:'Não está na tabela. Quantos gramas de proteína tem?',valor:'Confira a quantidade'};
 function conferir(){
 const L=lidos(),bons=L.filter(x=>x.ok);
@@ -141,7 +143,7 @@ const b=el('button','','Nenhum destes');b.type='button';b.onclick=()=>{manual[x.
 if(x.tipo==='nada'&&x.k){const c=el('div','man'),i=el('input'),b=el('button','b b2','Usar'),ck=el('label','ck'),k=el('input');i.type='number';i.inputMode='decimal';i.min=0;i.max=400;i.step='any';i.placeholder='Proteína (g)';i.setAttribute('aria-label',`Gramas de proteína de ${x.n}`);b.type='button';k.type='checkbox';k.checked=true;
 ck.append(k,el('span','','Guardar em Minhas porções'));
 const usar=()=>{const v=num(i.value,400);if(!v){i.focus();return}
-manual[x.t]={ok:1,n:x.n,q:x.peso?nf(x.peso)+' g':'',g:v,src:'você'};
+manual[x.t]={ok:1,n:x.n,q:x.peso?nf(x.peso)+(x.uni||' g'):'',g:v,src:'você'};
 if(k.checked){const p=x.peso?{n:x.n,p:num(v/x.peso*100,100)}:{n:x.n,g:num(v/(x.qtd||1),400)};if(p.p||p.g){st.porcoes=[...st.porcoes.filter(f=>Leitor.chave(f.n)!==x.k),p];salvar();mexeu||editar()}}
 conferir()};
 b.onclick=usar;i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();usar()}};c.append(i,b,ck);li.append(c)}
@@ -155,6 +157,15 @@ $('txt').value=resto.map(x=>x.t).join('\n');if(!resto.length){manual={};$('txt')
 msg(resto.length?'Somei o que deu. Falta completar o que ficou acima.':'');
 toast(`Somei ${nf(novos.reduce((a,x)=>a+x.g,0))} g`,()=>mudarDia(d,itens(d).filter(x=>!ids.has(x.id))))});
 $('items').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const d=hoje(),L=itens(d),i=L.findIndex(x=>x.id===b.dataset.del),x=L[i];if(!x)return;mudarDia(d,L.filter(y=>y!==x));toast(`Apaguei ${x.n}`,()=>{const M=[...itens(d)];M.splice(i,0,x);mudarDia(d,M)})});
+
+// ---- repetir: o que foi somado junto conta como uma refeição. Mostra as mais comuns dos últimos 30 dias.
+function refeicoes(){const de=new Date();de.setDate(de.getDate()-30);const min=ds(de),M=new Map();
+for(const d of Object.keys(st.dias).filter(d=>d>=min&&d<=hoje()).sort()){const G=new Map();for(const x of itens(d)){const k=x.id.split('-')[0];G.has(k)?G.get(k).push(x):G.set(k,[x])}
+for(const L of G.values()){const k=L.map(x=>[Leitor.chave(x.n),x.q,x.g].join('|')).sort().join('&'),m=M.get(k)||{c:0};M.delete(k);M.set(k,{L,c:m.c+1})}}
+return[...M.values()].reverse().sort((a,b)=>b.c-a.c).slice(0,5)}
+function repetir(){const R=refeicoes();$('rep').hidden=!R.length;$('repL').replaceChildren(...R.map(({L})=>{const b=el('button'),g=L.reduce((a,x)=>a+x.g,0),t=L.map(x=>x.n+(x.q?' '+x.q.split(', cerca')[0]:'')).join(' + ');b.type='button';
+b.append(el('span','',t),el('b','',(L.some(x=>x.cerca)?'≈ ':'')+'+'+nf(g)+' g'));b.setAttribute('aria-label',`Somar de novo: ${t}, ${nf(g)} gramas`);
+b.onclick=()=>{const d=hoje(),t0=Date.now(),novos=L.map((x,i)=>({...x,id:t0+'-'+i})),ids=new Set(novos.map(x=>x.id));mudarDia(d,[...itens(d),...novos]);toast(`Somei ${nf(g)} g`,()=>mudarDia(d,itens(d).filter(x=>!ids.has(x.id))))};return b}))}
 
 // ---- faixa
 function faixa(lo,hi){lo=num(lo);hi=num(hi);if(!lo||!hi||hi<lo)return false;st.lo=lo;st.hi=hi;salvar();desenhar();return true}
@@ -181,6 +192,7 @@ for(const [d,L] of Object.entries(b.dias)){const tem=new Set(itens(d).map(x=>x.i
 mexeu=false;const ok=salvar();desenhar();editar();conferir();return ok}
 // ---- desenhar
 function desenhar(){
+repetir();
 const d=hoje(),t=soma(d),{lo,hi}=st;
 $('primeira').hidden=!!lo;
 $('tot').textContent=nf(t);$('medidor').hidden=!lo;
@@ -200,7 +212,7 @@ $('cPedal').hidden=!P.length&&!G.length;$('tPedal').hidden=!P.length;$('tAcad').
 for(const [id,v] of [['gLo',lo],['gHi',hi]])if(raiz.activeElement!==$(id))$(id).value=v||''}
 ler();desenhar();editar();conferir();
 if(semMemoria)msg('Este navegador não deixa guardar dados. Abra fora do modo privado.',1);
-let dia=hoje();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&dia!==hoje()){dia=hoje();desenhar()}});
+let dia=hoje();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){dia=hoje();ler();desenhar();if(!mexeu)editar()}});
 addEventListener('storage',e=>{if(e.key===KEY){ler();desenhar();if(!mexeu)editar();conferir()}});
 window.Proteina={dados,juntar,desenhar};
 }

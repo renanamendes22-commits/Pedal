@@ -22,6 +22,8 @@ const NOMES=[
 [448,'iogurte|iogurte natural'],[449,'iogurte desnatado|iogurte natural desnatado'],[456,'leite em po desnatado'],[459,'leite em po|leite em po integral'],
 [386,'coxinha|coxinha de frango'],[58,'pastel de queijo'],[56,'pastel de carne|pastel'],[442,'quibe|quibe frito'],[440,'quibe assado'],[538,'estrogonofe de frango|strogonoff de frango'],[537,'estrogonofe|strogonoff|estrogonofe de carne|strogonoff de carne'],[556,'yakisoba'],[547,'salpicao'],
 [558,'amendoim|amendoim torrado',{colher:15}],[588,'castanha de caju|castanha'],[589,'castanha do para|castanha do brasil',{un:4}],[587,'amendoa'],[597,'noz|nozes'],[579,'pacoca'],[584,'tofu'],[593,'gergelim'],[594,'linhaca',{colher:10}],[495,'chocolate|chocolate ao leite']];
+// A TACO não traz a proteína do leite comum; sem isto, a busca oferecia só leite de coco, de cabra…
+const SEM=new Set(['leite','leite integral','leite desnatado','leite semidesnatado','leite vaca']);
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w\s.,/]/g,' ').replace(/\s+/g,' ').trim();
 const LIGA=new Set(['de','do','da','dos','das','em','no','na','a','ao']);
 const sing=w=>w.length>3?w.replace(/s$/,''):w;
@@ -41,9 +43,11 @@ function ler(txt,{porcoes=[],escolhas={}}={}){
 const p=norm(txt),cru=String(txt).trim();let m;
 if(m=p.match(/^(\d+(?:[.,]\d+)?)\s*(?:g|gramas?)?$/)){const g=dec(m[1]);return g>0&&g<=300?{ok:1,n:'Proteína',q:'',g:r1(g),src:'você'}:{ok:0,tipo:'valor',n:cru}}
 if((m=p.match(/(\d+(?:[.,]\d+)?)\s*(?:g|gramas?)?\s*(?:de\s+)?proteinas?\b/))||(m=p.match(/\bproteinas?\s*:?\s*(\d+(?:[.,]\d+)?)\s*(?:g|gramas?)?/))){const g=dec(m[1]),resto=p.replace(m[0],'').replace(/\b(com|de|tem)\s*$/,'').replace(/^\s*(de|do|da)\b/,'').trim();return g>0&&g<=300?{ok:1,n:resto?resto[0].toUpperCase()+resto.slice(1):'Proteína',q:'',g:r1(g),src:'você'}:{ok:0,tipo:'valor',n:cru}}
-let peso=null,qtd=null,un=null,resto=p;
-if(m=p.match(/(\d+(?:[.,]\d+)?)\s*(kg|quilos?|g|gr|gramas?)\b/)){peso=dec(m[1])*(/^(k|q)/.test(m[2])?1000:1);resto=p.replace(m[0],' ').replace(/\s+/g,' ').trim()}
+let peso=null,qtd=null,un=null,resto=p,uni=' g';
+if(m=p.match(/(\d+(?:[.,]\d+)?)\s*(kg|quilos?|g|gr|gramas?|ml)\b/)){peso=dec(m[1])*(/^(k|q)/.test(m[2])?1000:1);if(m[2]==='ml')uni=' ml';resto=p.replace(m[0],' ').replace(/\s+/g,' ').trim()}
 if(m=resto.match(new RegExp('^'+N+'\\s*x?\\s+(.+)$'))){qtd=dec(m[1]);resto=m[2]}
+// "150 de frango" e "frango 150": de 30 para cima, sem unidade, é peso em gramas
+if(peso===null){if(qtd>=30){peso=qtd;qtd=null}else if(qtd===null&&(m=resto.match(/^(.*[a-z].*?)\s+(\d{2,4})$/))&&+m[2]>=30){peso=+m[2];resto=m[1]}}
 const w=resto.split(' ');if(w.length>1&&UN[w[0]]&&!(w[0].startsWith('bife')&&alias.has(chave(resto)))){un=UN[w[0]];w.shift();if(un==='colher')while(['de','sopa'].includes(w[0])&&w.length>1)w.shift();resto=w.join(' ')}
 if(un==='bife')un=null;
 const k=chave(resto),bonito=cru.replace(/^\s*[\d.,/]+\s*/,'')&&resto.replace(/^(de|do|da)\s+/,'');
@@ -52,18 +56,22 @@ if(!k)return{ok:0,tipo:'nada',n:cru,k:'',peso,qtd};
 const orig=cru.split(/\s+/),alvo=bonito.split(' '),lim=orig.map(x=>norm(x));let ini=-1;for(let i=0;i<=lim.length-alvo.length;i++)if(alvo.every((a,j)=>lim[i+j]===a)){ini=i;break}
 const nome0=ini<0?bonito:orig.slice(ini,ini+alvo.length).join(' '),n=nome0[0].toUpperCase()+nome0.slice(1);
 if(peso!==null&&qtd)peso*=qtd;
-const total=(g,q,extra)=>g>=0&&g<=400?{ok:1,n,k,q,g:r1(g),...extra}:{ok:0,tipo:'valor',n,k};
+const total=(g,q,extra)=>g>=0&&g<=400?{ok:1,n,k,q,g:r1(g),...extra,...(uni===' ml'&&extra.src==='TACO'?{cerca:1}:{})}:{ok:0,tipo:'valor',n,k};
 const f=porcoes.find(f=>chave(f.n)===k||chave(f.n)===chave((w.length&&un?Object.keys(UN).find(u=>UN[u]===un)+' ':'')+resto));
-if(f&&f.p!=null&&peso)return total(peso*f.p/100,fmt(peso)+' g',{src:'sua porção'});
+if(f&&f.p!=null&&peso)return total(peso*f.p/100,fmt(peso)+uni,{src:'sua porção'});
 if(f&&f.g!=null&&!peso)return total((qtd??1)*f.g,fmt(qtd??1)+(((qtd??1)>1)?' porções':' porção'),{src:'sua porção'});
 const a=k in escolhas&&porId.has(escolhas[k])?{id:escolhas[k],med:medidas.get(escolhas[k])||{}}:alias.get(k);
 if(a){const x=porId.get(a.id),obs=x[1];
-if(peso)return total(peso*x[2]/100,fmt(peso)+' g',{src:'TACO',obs});
+if(peso)return total(peso*x[2]/100,fmt(peso)+uni,{src:'TACO',obs});
 const u=un&&a.med[un]?un:!un&&a.med.un?'un':null;
 if(u){const c=qtd??1,g=c*a.med[u];return total(g*x[2]/100,`${fmt(c)} ${NOMEUN[u][c>1?1:0]}, cerca de ${fmt(g)} g`,{src:'TACO',obs,cerca:1})}
 return{ok:0,tipo:'peso',n,k}}
 if(f)return{ok:0,tipo:'peso',n,k};
-const op=buscar(k);return op.length?{ok:0,tipo:'qual',n,k,op,peso,qtd}:{ok:0,tipo:'nada',n,k,peso,qtd}}
-const api={ler,separar,buscar,chave,norm,NOMES,porId};
+const op=SEM.has(k)?[]:buscar(k);return op.length?{ok:0,tipo:'qual',n,k,op,peso,qtd}:{ok:0,tipo:'nada',n,k,peso,qtd,uni}}
+// Separa "pão com ovo" e "arroz e feijão", mas só quando o nome inteiro não é conhecido e todas as partes são.
+function expandir(s,o){return separar(s).flatMap(t=>{const r=ler(t,o);if(r.ok||r.tipo==='peso'||r.tipo==='valor')return[t];
+const L=t.split(/\s+(?:com|e)\s+/i).map(x=>x.trim()).filter(Boolean);if(L.length<2)return[t];const R=L.map(x=>ler(x,o));
+return R.every(x=>x.ok||x.tipo==='peso'||x.tipo==='qual')&&R.some(x=>x.ok||x.tipo==='peso')?L:[t]})}
+const api={ler,separar,expandir,buscar,chave,norm,NOMES,porId};
 if(typeof module!=='undefined')module.exports=api;else raiz.Leitor=api;
 })(this);
