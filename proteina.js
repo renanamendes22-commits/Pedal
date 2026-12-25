@@ -87,7 +87,7 @@ select{font:inherit;color:inherit;font-size:16px;width:100%;min-height:50px;bord
 
 <section class="card"><h2>Hoje</h2><div id="items"></div></section>
 
-<section class="card" id="cPedal" hidden><h2>No pedal hoje</h2><p id="tPedal" style="margin:0"></p></section>
+<section class="card" id="cPedal" hidden><h2>Atividade de hoje</h2><p id="tPedal" style="margin:0"></p><p id="tAcad" style="margin:0"></p></section>
 
 <section class="card"><h2>Esta semana</h2><div class="week" id="week"></div><p class="note" id="nSem">Em gramas. Verde: chegou ao mínimo do dia.</p></section>
 
@@ -195,7 +195,8 @@ const dias=[...Array(7)].map((_,i)=>{const x=new Date(seg);x.setDate(seg.getDate
 $('week').replaceChildren(...dias.map((k,i)=>{const c=el('div',k===d?'today':'',V[i]?nf(V[i],0):''),s=el('span',lo&&V[i]>=lo?'done':V[i]?'some':'');s.style.height=Math.max(10,V[i]/mx*110)+'px';c.append(s,'STQQSSD'[i]);return c}));
 $('nSem').hidden=!lo;
 let P=[];try{P=(JSON.parse(localStorage.getItem('pedal.v1'))?.sessions||[]).filter(s=>s.date===d)}catch{}   // só lê os treinos
-$('cPedal').hidden=!P.length;const mins=Math.round(P.reduce((x,s)=>x+(+s.sec||0),0)/60);$('tPedal').textContent=`${mins} min · ${nf(P.reduce((x,s)=>x+(+s.kcal||0),0),0)} kcal`;
+let G=[];try{G=Object.values(JSON.parse(localStorage.getItem('academia.v1'))?.log?.[d]||{}).map(w=>[w.t||'treino',Object.values(w.ex||{}).filter(e=>e.ok).length,w.tot]).filter(x=>x[1])}catch{}
+$('cPedal').hidden=!P.length&&!G.length;$('tPedal').hidden=!P.length;$('tAcad').hidden=!G.length;$('tAcad').textContent=G.map(x=>`Academia: ${x[0]}, ${x[1]} de ${x[2]} exercícios`).join('. ');const mins=Math.round(P.reduce((x,s)=>x+(+s.sec||0),0)/60);$('tPedal').textContent=`Pedal: ${mins} min · ${nf(P.reduce((x,s)=>x+(+s.kcal||0),0),0)} kcal`;
 for(const [id,v] of [['gLo',lo],['gHi',hi]])if(raiz.activeElement!==$(id))$(id).value=v||''}
 ler();desenhar();editar();conferir();
 if(semMemoria)msg('Este navegador não deixa guardar dados. Abra fora do modo privado.',1);
