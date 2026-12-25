@@ -22,7 +22,7 @@ h1{font-size:32px;line-height:1;font-weight:600;letter-spacing:-.04em;margin:0}
 h2{font-size:23px;line-height:1.12;margin:32px 0 10px;font-weight:600;letter-spacing:-.03em;text-wrap:balance}
 .chip{font-size:13px;font-weight:500;white-space:nowrap;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px}
 nav,.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:4px}
-nav{margin-bottom:16px;display:flex;gap:0;overflow-x:auto;scrollbar-width:none}nav button[role=tab]{flex:1 0 auto;padding:0 8px;font-size:15px}@media (max-width:429px){nav button[role=tab]{padding:0 7px;font-size:13px;letter-spacing:-.01em}}@media (max-width:374px){body nav{padding-left:2px;padding-right:2px}nav button[role=tab]{padding:0 5px;font-size:12.5px;letter-spacing:-.02em}}@media (max-width:339px){nav button[role=tab]{padding:0 3px;font-size:12px}}.seg{margin-top:6px;background:var(--card2)}
+nav{margin-bottom:16px;grid-template-columns:repeat(4,minmax(0,1fr))}nav button{padding:0 2px}@media (max-width:379px){nav{display:flex;gap:0}nav button[role=tab]{flex:1 0 auto;padding:0 6px;font-size:14px;letter-spacing:-.02em}}.sub{display:flex;gap:24px;margin:-4px 4px 12px}.sub button{background:none;border:0;border-bottom:2px solid transparent;min-height:44px;padding:0 2px;font-size:15px;font-weight:500;color:var(--mut);cursor:pointer}.sub button[aria-selected=true]{color:var(--ink);border-color:var(--ink);font-weight:600}.sub[hidden]{display:none}.seg{margin-top:6px;background:var(--card2)}
 nav button,.seg button{background:none;border:0;border-radius:99px;min-height:44px;font-size:15px;font-weight:500;cursor:pointer;transition:background-color .18s,color .18s}
 nav button[aria-selected=true],.seg button[aria-pressed=true]{background:var(--black);color:#fff}
 button.b{font-size:16px;font-weight:600;letter-spacing:-.01em;border:1px solid var(--black);border-radius:99px;min-height:52px;padding:0 20px;cursor:pointer;background:var(--black);color:#fff;width:100%;line-height:1.15;transition:background-color .18s,color .18s,transform .18s}
@@ -117,16 +117,32 @@ summary{cursor:pointer;min-height:28px}
 </head>
 <body>
 <main>
-<header><h1>Pedal+</h1><span class="chip" id="chip">0 semanas seguidas</span></header>
-<nav role="tablist">
-<button role="tab" id="t-treino" aria-selected="true">Pedal</button>
+<header><h1>Pedal+</h1><span class="chip" id="chip" hidden>0 semanas seguidas</span></header>
+<nav role="tablist" aria-label="Partes do app">
+<button role="tab" id="t-hoje" aria-selected="true">Hoje</button>
+<button role="tab" id="t-pedal" aria-selected="false">Pedal</button>
+<button role="tab" id="t-acad" aria-selected="false">Academia</button>
+<button role="tab" id="t-prot" aria-selected="false">Proteína</button>
+</nav>
+<div class="sub" id="subP" role="tablist" aria-label="Partes do Pedal" hidden>
+<button role="tab" id="t-treino" aria-selected="true">Treino</button>
 <button role="tab" id="t-metas" aria-selected="false">Metas</button>
 <button role="tab" id="t-hist" aria-selected="false">Histórico</button>
-<button role="tab" id="t-prot" aria-selected="false">Proteína</button>
-<button role="tab" id="t-acad" aria-selected="false">Academia</button>
-</nav>
+</div>
 
-<section id="v-treino">
+<section id="v-hoje">
+<div id="hojeBox"></div>
+<div class="card" style="margin-top:16px">
+<h2 style="margin-top:0">Cópia de segurança</h2>
+<p class="note">Os treinos, a proteína e a academia ficam guardados só neste navegador. De vez em quando, copie o backup e cole numa nota.</p>
+<div class="row" style="margin-top:8px"><button class="b b2 sm" id="bCopy">Copiar backup</button></div>
+<label for="restore">Restaurar backup</label>
+<textarea id="restore" rows="3" placeholder="Cole aqui o texto do backup"></textarea>
+<div class="row" style="margin-top:8px"><button class="b b2 sm" id="bRestore">Restaurar</button></div>
+</div>
+</section>
+
+<section id="v-treino" hidden>
 <div class="status" id="status">Ligue a bike e feche o app ZiYou Club. Depois toque em Conectar bike.</div>
 <div class="row" id="conn">
 <button class="b" id="bConn">Conectar bike</button>
@@ -165,7 +181,7 @@ summary{cursor:pointer;min-height:28px}
 
 <section id="v-metas" hidden>
 <div class="card">
-<h2 style="margin-top:0">Sequência de semanas</h2>
+<h2 style="margin-top:0">Sequência de semanas na bike</h2>
 <p><span class="big" id="stCur">0</span> <span class="lab" id="stLab">semanas seguidas</span></p>
 <p class="lab" id="stTxt"></p>
 <div class="cal"><div class="calh"><button id="cPrev" aria-label="Mês anterior"></button><b id="cTitle"></b><button id="cNext" aria-label="Próximo mês"></button></div><div class="grid8" id="cal"></div><p class="dayinfo" id="dayInfo"></p><p class="note">A coluna da direita mostra quantos dias você treinou em cada semana. Preto = semana que conta para a sequência.</p></div>
@@ -190,26 +206,19 @@ summary{cursor:pointer;min-height:28px}
 <div id="cmpOut" style="margin-top:12px"></div></div>
 <h2 style="margin-top:28px">Treinos salvos</h2>
 <div id="hist"></div>
-<div class="card" style="margin-top:16px">
-<h2 style="margin-top:0">Cópia de segurança</h2>
-<p class="note">Os treinos, a proteína e a academia ficam guardados só neste navegador. De vez em quando, copie o backup e cole numa nota.</p>
-<div class="row" style="margin-top:8px"><button class="b b2 sm" id="bCopy">Copiar backup</button></div>
-<label for="restore">Restaurar backup</label>
-<textarea id="restore" rows="3" placeholder="Cole aqui o texto do backup"></textarea>
-<div class="row" style="margin-top:8px"><button class="b b2 sm" id="bRestore">Restaurar</button></div>
-</div>
 </section>
 <section id="v-prot" hidden></section>
 <section id="v-acad" hidden></section>
-<p class="note" style="text-align:center;margin-top:24px">Pedal+ · versão 16</p>
+<p class="note" style="text-align:center;margin-top:24px">Pedal+ · versão 17</p>
 <div class="toast" id="toast" hidden></div>
 </main>
 
-<script src="tabela.js?v=16"></script>
-<script src="leitor.js?v=16"></script>
-<script src="proteina.js?v=16"></script>
-<script src="ficha.js?v=16"></script>
-<script src="academia.js?v=16"></script>
+<script src="tabela.js?v=17"></script>
+<script src="leitor.js?v=17"></script>
+<script src="proteina.js?v=17"></script>
+<script src="ficha.js?v=17"></script>
+<script src="academia.js?v=17"></script>
+<script src="hoje.js?v=17"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -481,7 +490,7 @@ return{cur,best,met,done,left:Math.max(0,need()-done),set,cnt}}
 function renderMetas(){
 const s=streak();
 const sl=n=>n===1?'semana seguida':'semanas seguidas',sw=n=>n===1?'1 semana':n+' semanas',dy=n=>n===1?'1 dia':n+' dias';
-$('chip').textContent=`${s.cur} ${sl(s.cur)}`;
+$('chip').textContent=`Bike: ${sw(s.cur)}`;
 $('stCur').textContent=s.cur;$('stLab').textContent=sl(s.cur);
 $('stTxt').textContent=(s.met?`Semana garantida: ${dy(s.done)} de treino.`:`Esta semana: ${dy(s.done)} de ${need()}. Falta ${dy(s.left)} até domingo${s.cur?' para manter a sequência':''}.`)+` Recorde: ${sw(s.best)}.`;
 $('gWk').value=need();
@@ -590,8 +599,13 @@ $('cmpOut').innerHTML=cmpHtml(c,true)+ev+`<div class="ev">${c.L.map(r=>`<span>${
 $('cmpK').addEventListener('change',()=>{cmpK=+$('cmpK').value;renderCmp()});
 
 // ---------- eventos
-const tabs=['treino','metas','hist','prot','acad'];
-tabs.forEach(t=>$('t-'+t).onclick=()=>tabs.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('v-'+x).hidden=x!==t;if(x===t)({prot:window.Proteina,acad:window.Academia})[x]?.desenhar()}));
+// As partes da bike (treino, metas e histórico) ficam dentro de Pedal, que lembra a última aberta.
+const daBike=['treino','metas','hist'],tabs=['hoje',...daBike,'acad','prot'];let ultBike='treino';
+function abrirAba(t){if(t==='pedal')t=ultBike;const b=daBike.includes(t);if(b)ultBike=t;
+tabs.forEach(x=>{$('v-'+x).hidden=x!==t;$('t-'+x).setAttribute('aria-selected',x===t)});$('t-pedal').setAttribute('aria-selected',b);$('subP').hidden=$('chip').hidden=!b;
+({hoje:window.Hoje,prot:window.Proteina,acad:window.Academia})[t]?.desenhar()}
+[...tabs,'pedal'].forEach(t=>$('t-'+t).onclick=()=>abrirAba(t));
+window.abrirAba=t=>{abrirAba(t);scrollTo(0,0)};
 $('bConn').onclick=()=>{try{ac=ac||new AudioContext()}catch(e){}tapConn()};
 $('bAll').onclick=()=>connect(true);
 $('bSim').onclick=()=>{try{ac=ac||new AudioContext()}catch(e){}startSim()};
@@ -612,10 +626,11 @@ const cp=('ctrl' in caps)?`<div class="fr"><span>A bike deixa o app mudar a carg
 $('rawList').innerHTML=cp+has.map(([k,n,f])=>`<div class="fr"><span>${n}</span><b>${esc(f(raw[k]))}</b></div>`).join('')+`<div class="fr"><span>Calorias do treino contadas pela bike</span><b>${ses.hasK?nf(ses.kcalBike):'—'}</b></div><div class="fr"><span>Calorias do treino pela potência</span><b>${nf(ses.kj)}</b></div><p class="note">O app calcula as calorias pela potência, porque o número do painel da bike sai exagerado. Só usa o painel se a bike não enviar a potência.</p>`}
 $('gMin').addEventListener('change',setG);$('gKcal').addEventListener('change',setG);
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify({...db,...(window.Proteina?{proteina:Proteina.dados()}:{}),...(window.Academia?{academia:Academia.dados()}:{})}));toast('Backup copiado')}catch(e){toast('Não deu para copiar neste navegador')}};
-$('bRestore').onclick=()=>{try{const s=JSON.parse($('restore').value);if(s.app==='proteina'&&window.Proteina){Proteina.juntar(s);$('restore').value='';toast('Proteína restaurada. Os treinos não mudaram');return}if(!Array.isArray(s.sessions))throw 0;if(s.proteina&&window.Proteina)Proteina.juntar(s.proteina);if(s.academia&&window.Academia)Academia.juntar(s.academia);db={sessions:s.sessions,goals:Object.assign({min:30,kcal:250},s.goals||{}),music:s.music||db.music||null};save();renderAll();$('restore').value='';toast('Backup restaurado')}catch(e){toast('Esse texto não é um backup válido')}};
+$('bRestore').onclick=()=>{try{const s=JSON.parse($('restore').value);if(s.app==='proteina'&&window.Proteina){Proteina.juntar(s);window.Hoje?.desenhar();$('restore').value='';toast('Proteína restaurada. Os treinos não mudaram');return}if(!Array.isArray(s.sessions))throw 0;if(s.proteina&&window.Proteina)Proteina.juntar(s.proteina);if(s.academia&&window.Academia)Academia.juntar(s.academia);db={sessions:s.sessions,goals:Object.assign({min:30,kcal:250},s.goals||{}),music:s.music||db.music||null};save();renderAll();window.Hoje?.desenhar();$('restore').value='';toast('Backup restaurado')}catch(e){toast('Esse texto não é um backup válido')}};
 if(!navigator.bluetooth)setStatus('Este navegador não tem Bluetooth. No iPhone, abra o app no navegador Bluefy (grátis na App Store). Enquanto isso, dá para usar "Testar sem a bike".','warn');
 recover();
 renderAll();
+abrirAba(ses.started?'treino':'hoje');   // com treino recuperado, abre direto na bike
 }
 </script>
 </body>

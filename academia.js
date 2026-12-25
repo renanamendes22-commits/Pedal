@@ -82,7 +82,7 @@ raiz.innerHTML=`<style>${document.getElementById('v-prot').shadowRoot?.querySele
 <section class="card" id="cEv" hidden><h2>Evolução da carga</h2><label class="lab" for="qual">Exercício</label><select id="qual" style="margin-top:6px"></select><p id="fEv" style="margin:14px 0 0;font-weight:600"></p><div id="ev"></div></section>
 <details class="card" id="aj"><summary>Minha ficha</summary><p class="lab" style="margin:0 0 12px">Mudar a ficha não altera os treinos já marcados.</p><div id="form"><label for="tFicha" class="lab">Texto da ficha</label><textarea id="tFicha" style="margin-top:6px" autocapitalize="sentences" spellcheck="false" placeholder="Segunda: Treino A&#10;Exercício | 3×10–12 | máquina&#10;Outro exercício | 4×8&#10;&#10;Terça: Treino B&#10;Exercício | 3×12"></textarea>
 <button class="b" id="bFicha" type="button" style="width:100%;margin-top:12px">Salvar ficha</button><p class="msg" id="mFicha" role="status"></p></div></details>
-<p class="note" style="text-align:center">O backup fica na aba Histórico e guarda tudo junto.</p>`;
+<p class="note" style="text-align:center">O backup fica na aba Hoje e guarda tudo junto.</p>`;
 const $=id=>raiz.getElementById(id),KEY='academia.v1';
 const ds=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,hoje=()=>ds(new Date()),dm=k=>k.slice(8)+'/'+k.slice(5,7);
 const nf=x=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:2}),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
@@ -132,5 +132,5 @@ st.plano=plano;editando=padrao=false;if(salvar()){$('tFicha').blur();msg(`Ficha 
 ler();desenhar();
 let ontem=hoje();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ontem!==hoje()){ontem=hoje();desenhar();treino()}});
 addEventListener('storage',e=>{if(e.key===KEY){ler();desenhar()}});
-window.Academia={desenhar,dados:()=>padrao?{...st,plano:{}}:st,juntar(j){st=F.juntar(padrao?{...st,plano:{}}:st,j);comFicha();editando=false;const ok=salvar();desenhar();return ok}};
+window.Academia={desenhar,plano:()=>st.plano,dados:()=>padrao?{...st,plano:{}}:st,juntar(j){st=F.juntar(padrao?{...st,plano:{}}:st,j);comFicha();editando=false;const ok=salvar();desenhar();return ok}};
 }

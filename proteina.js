@@ -99,7 +99,7 @@ select{font:inherit;color:inherit;font-size:16px;width:100%;min-height:50px;bord
 <p class="lab" style="margin:0 0 8px">Comidas que você repete ou que não estão na tabela, com a proteína do rótulo.</p>
 <div id="editFavs"></div>
 <div class="row"><button class="b b2 sm" id="bNewFav" type="button">Nova porção</button><button class="b sm" id="bSaveFavs" type="button">Salvar porções</button></div>
-<p class="note">O backup fica na aba Histórico e guarda os treinos e a proteína juntos.</p>
+<p class="note">O backup fica na aba Hoje e guarda tudo junto.</p>
 </details>
 <p class="note" style="text-align:center">Valores da tabela TACO, 4ª edição (Unicamp). “≈” indica peso aproximado.</p>
 <div class="toast" id="toast" role="status" hidden><span id="toastT"></span><button type="button" id="bUndo">Desfazer</button></div>`;
