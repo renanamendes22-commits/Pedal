@@ -38,6 +38,7 @@ button:disabled{opacity:.4}
 .ring .c{position:absolute;inset:22%;display:grid;place-content:center;text-align:center}
 #goalTxt{font-size:13px;line-height:1.35}
 .big{font-size:clamp(34px,12vw,54px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#time.long{font-size:clamp(28px,9.4vw,38px)}
 .kc{font-size:26px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
 .lab{color:var(--mut);font-size:14px}
 .food{text-align:center;font-weight:600;margin:4px 0 14px;min-height:24px}
@@ -73,6 +74,16 @@ input,textarea{font:16px Archivo,sans-serif;width:100%;border:1px solid var(--li
 .foods{display:grid;gap:6px;margin-top:8px}
 .fr{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
 .note{color:var(--mut);font-size:13px}
+.h{flex-wrap:wrap}.h>div:first-child{flex:1 1 0}.h details{flex:1 0 100%}.h summary{font-weight:700;min-height:44px;display:flex;align-items:center}.h summary::after{content:'▾';margin-left:6px;color:var(--mut)}
+.pc svg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair}
+.pc text{font:600 11px Archivo,sans-serif;fill:var(--mut)}.pc .pk{fill:var(--ink);font-weight:800;font-size:12px}
+.pc .gl{stroke:var(--line);stroke-width:1}.pc .ln{fill:none;stroke:var(--ac);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.pc .ar{fill:var(--ac);opacity:.12}
+.pc .pt{fill:var(--gold);stroke:var(--ink);stroke-width:2}.pc .cur{stroke:var(--mut);stroke-width:1}
+.pc .rd{font-weight:700;min-height:24px}
+.parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px;text-align:center}.parts div{border:1px solid var(--line);border-radius:12px;padding:6px 4px}.parts div.on{border:2px solid var(--gold)}.parts b{display:block}
+.win{font-size:24px;font-weight:800;line-height:1.15}
+.ev{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 10px;align-items:center;margin-top:8px;font-size:14px}.ev i{display:block;height:16px;border-radius:0 4px 4px 0;background:var(--ac)}.ev i.best{background:var(--gold)}.ev b{font-variant-numeric:tabular-nums;white-space:nowrap}
+select{font:600 16px Archivo,sans-serif;width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);color:var(--ink)}select:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--gold);color:#2a1500;font-weight:800;border-radius:14px;padding:12px 18px;max-width:90vw;text-align:center;box-shadow:0 8px 30px #0006}
 [hidden]{display:none!important}
 </style>
@@ -111,6 +122,7 @@ input,textarea{font:16px Archivo,sans-serif;width:100%;border:1px solid var(--li
 <button class="b b2" id="bEnd" disabled>Encerrar e salvar</button>
 </div>
 <p class="note" style="text-align:center;margin-top:12px"><button class="b b2 sm" id="bSim">Testar sem a bike</button></p>
+<div class="card" id="liveBox" style="margin-top:14px" hidden></div>
 <div id="sum" hidden></div>
 <details class="card" style="margin-top:14px" id="raw"><summary><b>Dados que a bike envia</b></summary><div id="rawList" class="foods"><p class="lab">Conecte a bike e pedale para ver.</p></div></details>
 </section>
@@ -136,6 +148,10 @@ input,textarea{font:16px Archivo,sans-serif;width:100%;border:1px solid var(--li
 </section>
 
 <section id="v-hist" hidden>
+<div class="card"><h2 style="margin-top:0">Comparativo</h2>
+<div id="cmpSel" hidden><label for="cmpK">Tempo para chegar a</label><select id="cmpK"></select></div>
+<div id="cmpOut" style="margin-top:12px"></div></div>
+<h2>Treinos salvos</h2>
 <div class="hist" id="hist"></div>
 <div class="card" style="margin-top:16px">
 <h2 style="margin-top:0">Cópia de segurança</h2>
@@ -146,7 +162,7 @@ input,textarea{font:16px Archivo,sans-serif;width:100%;border:1px solid var(--li
 <div class="row" style="margin-top:8px"><button class="b b2 sm" id="bRestore">Restaurar</button></div>
 </div>
 </section>
-<p class="note" style="text-align:center;margin-top:24px">Pedal · versão 10</p>
+<p class="note" style="text-align:center;margin-top:24px">Pedal · versão 11</p>
 <div class="toast" id="toast" hidden></div>
 </main>
 
@@ -155,6 +171,8 @@ input,textarea{font:16px Archivo,sans-serif;width:100%;border:1px solid var(--li
 const $=id=>document.getElementById(id);
 const KEY='pedal.v1';
 let db={sessions:[],goals:{min:30,kcal:250}};
+// Guarda uma cópia única dos dados como estavam antes da versão 11.
+try{const o=localStorage.getItem(KEY);if(o&&!localStorage.getItem(KEY+'.antes-v11'))localStorage.setItem(KEY+'.antes-v11',o)}catch(e){}
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.sessions))db={sessions:s.sessions,goals:Object.assign(db.goals,s.goals||{}),music:s.music||null}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
 
@@ -188,7 +206,7 @@ async function keepAwake(){try{wake=await navigator.wakeLock?.request('screen')}
 const live={speed:0,cad:0,pow:0,hr:0,res:null,at:0};const raw={};const caps={};
 let ses=null,sim=null,dev=null,gotData=false,armed=true;
 const prev={dist:null,kcal:null};
-function newSes(){return{sec:0,dist:0,kj:0,kcalBike:0,hasK:false,hasD:false,running:false,started:false,cadSum:0,spdSum:0,n:0,maxPow:0,hitT:false,hitK:false,test:!!sim}}
+function newSes(){return{sec:0,dist:0,kj:0,kcalBike:0,hasK:false,hasD:false,running:false,started:false,cadSum:0,spdSum:0,n:0,maxPow:0,hitT:false,hitK:false,test:!!sim,pm:[]}}
 ses=newSes();
 // Calorias pela potência (~1 kcal por kJ de trabalho). O painel da ZU250 exagera; só usa o painel se não houver potência.
 const kcalNow=()=>ses.kj>0||!ses.hasK?ses.kj:ses.kcalBike;
@@ -284,10 +302,12 @@ setInterval(()=>{
 const now=performance.now(),dt=Math.min(5,(now-last)/1000);last=now;
 if(Date.now()-live.at>3000){live.speed=0;live.cad=0;live.pow=0}
 if(ses.running){
-ses.sec+=dt;ses.kj+=live.pow*dt/1000;
+const mi=Math.floor(ses.sec/60);ses.sec+=dt;ses.kj+=live.pow*dt/1000;
 if(!ses.hasD)ses.dist+=live.speed/3.6*dt;
 if(live.cad>0){ses.cadSum+=live.cad;ses.spdSum+=live.speed;ses.n++}
 ses.maxPow=Math.max(ses.maxPow,live.pow);
+while(ses.pm.length<=mi)ses.pm.push(0);
+const kn=kcalNow();ses.pm[mi]+=Math.max(0,kn-(ses.kLast||0));ses.kLast=kn;
 const g=db.goals,t=tot(),w=daily()?PER[per()].w:'';
 if(!ses.hitT&&t.sec>=g.min*60){ses.hitT=true;if(t.b.sec<g.min*60){beep();toast('Meta de tempo'+w+' batida!')}}
 if(!ses.hitK&&t.k>=g.kcal){ses.hitK=true;if(t.b.k<g.kcal){beep();toast('Meta de calorias'+w+' batida!')}}
@@ -296,7 +316,7 @@ renderLive()},500);
 
 function renderLive(){
 const k=kcalNow(),g=db.goals,t=tot();
-$('time').textContent=clock(ses.sec);
+$('time').textContent=clock(ses.sec);$('time').classList.toggle('long',ses.sec>=3600);
 $('kcal').textContent=nf(k)+' kcal';
 $('goalTxt').innerHTML=daily()?`${PER[per()].t}: ${Math.floor(t.sec/60)}/${g.min} min<br>${nf(t.k)}/${g.kcal} kcal`:`meta: ${g.min} min<br>${g.kcal} kcal`;
 [['rT',t.sec/(g.min*60)],['rK',t.k/g.kcal]].forEach(([id,v])=>{const e=$(id);e.setAttribute('stroke-dasharray',`${Math.min(100,v*100)} 100`);e.style.opacity=v>0?1:0});
@@ -304,7 +324,7 @@ $('spd').textContent=nf(live.speed,1);$('cad').textContent=nf(live.cad);
 $('dst').textContent=nf(ses.dist/1000,2);$('pow').textContent=nf(live.pow);
 $('hrBox').hidden=!live.hr;$('hr').textContent=live.hr;
 $('resBox').hidden=live.res==null;$('res').textContent=live.res==null?'':nf(live.res,live.res%1?1:0);
-renderRaw();
+renderRaw();renderLiveChart();
 if(k>=35){const f=[...FOODS].reverse().find(f=>f.k<=k)||FOODS[0];$('food').textContent='Você já gastou ≈ '+foodOf(k,f)}
 else $('food').textContent='Pedale para ver quanto já gastou em comida';
 }
@@ -313,7 +333,7 @@ function end(){
 const s=ses,k=Math.round(kcalNow());
 pause();
 if(s.sec<10){ses=newSes();armed=false;stopSim();$('bStart').textContent='Começar';$('bEnd').disabled=true;toast('Treino curto demais, não foi salvo');return}
-const rec={id:Date.now(),date:ds(new Date()),sec:Math.round(s.sec),kcal:k,km:+(s.dist/1000).toFixed(2),cad:s.n?Math.round(s.cadSum/s.n):0,spd:s.n?+(s.spdSum/s.n).toFixed(1):0,maxPow:Math.round(s.maxPow)};
+const rec={id:Date.now(),date:ds(new Date()),sec:Math.round(s.sec),kcal:k,km:+(s.dist/1000).toFixed(2),cad:s.n?Math.round(s.cadSum/s.n):0,spd:s.n?+(s.spdSum/s.n).toFixed(1):0,maxPow:Math.round(s.maxPow),pm:s.pm.map(v=>+v.toFixed(2))};
 const before=db.sessions.filter(x=>x.sec>=60).slice(-1)[0];
 if(!s.test){db.sessions.push(rec);save()}
 const g=db.goals,dd=daily(),P=PER[per()],bb=dd?sumP(rec.date,rec):{sec:0,k:0};
@@ -321,11 +341,13 @@ const TS=bb.sec+rec.sec,TK=bb.k+k,was=bb.sec>=g.min*60&&bb.k>=g.kcal,beat=TS>=g.
 const dayTxt=dd?`<p>${P.T}: <b>${clock(TS)}</b> de ${g.min} min e <b>${nf(TK)}</b> de ${g.kcal} kcal.${TS<g.min*60||TK<g.kcal?' A meta'+P.w+' continua em andamento.':''}</p>`:'';
 let cmp='';
 if(before&&before.kcal>0){const p=Math.round((k-before.kcal)/before.kcal*100);cmp=p>=0?`${p}% mais calorias que no treino anterior.`:`${-p}% menos calorias que no treino anterior. Tudo bem, o que conta é a sequência.`}
+const cp=s.test?null:compare(),cpTxt=cp&&cp.cur.x===rec?cmpHtml(cp):'',ch=chartHtml(rec);
 const nMin=Math.ceil(g.min*1.1),nK=Math.ceil(g.kcal*1.1/5)*5;
 $('sum').innerHTML=`<div class="card"><h2 style="margin-top:0">${beat?(dd?'Meta'+P.w+' batida!':'Meta batida!'):s.test?'Treino de teste':'Treino salvo'}${s.test?' <span class="lab">(não salvo)</span>':''}</h2>
 <p><b>${clock(rec.sec)}</b> · <b>${rec.kcal} kcal</b> · <b>${nf(rec.km,2)} km</b></p>
 ${dayTxt}${cmp?`<p>${esc(cmp)}</p>`:''}
 ${beat?`<p>Próximo desafio: <b>${nMin} min</b> e <b>${nK} kcal</b>.</p><button class="b sm" id="bUp" style="margin-top:8px">Aceitar nova meta</button>`:(dd?'':`<p class="lab">Meta: ${g.min} min e ${g.kcal} kcal.</p>`)}
+${cpTxt?`<h2>Comparativo</h2>${cpTxt}`:''}${ch?`<h2>Seu desempenho</h2>${ch}`:''}
 <h2>Isso equivale a</h2><div class="foods">${FOODS.map(f=>`<div class="fr"><span>${esc(f.n)}</span><b>${nf(Math.round(k/f.k*10)/10,1)}</b></div>`).join('')}</div>
 <p class="note">Valores médios aproximados, só para ter noção. As calorias são calculadas pela potência da bike e também são estimativa.</p></div>`;
 $('sum').hidden=false;
@@ -385,11 +407,68 @@ $('cPrev').onclick=()=>{calM.setMonth(calM.getMonth()-1);renderCal()};
 $('cNext').onclick=()=>{calM.setMonth(calM.getMonth()+1);renderCal()};
 function renderHist(){
 const L=[...db.sessions].reverse();
-$('hist').innerHTML=L.length?L.map(x=>`<div class="h"><div><b>${x.kcal} kcal</b> · ${clock(x.sec)} · ${nf(x.km,2)} km<br><span class="lab">${esc(x.date.split('-').reverse().join('/'))} · ${x.cad} ped/min</span></div><button class="b b2 sm" data-del="${x.id}">Apagar</button></div>`).join(''):'<p class="lab">Nenhum treino salvo ainda.</p>';
+$('hist').innerHTML=L.length?L.map(x=>`<div class="h"><div><b>${x.kcal} kcal</b> · ${clock(x.sec)} · ${nf(x.km,2)} km<br><span class="lab">${esc(x.date.split('-').reverse().join('/'))} · ${x.cad} ped/min</span></div><button class="b b2 sm" data-del="${x.id}">Apagar</button>${hasChart(x)?`<details data-ch="${x.id}"><summary>Ver gráfico</summary><div></div></details>`:''}</div>`).join(''):'<p class="lab">Nenhum treino salvo ainda.</p>';
 }
 $('hist').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;
 if(b.dataset.c){db.sessions=db.sessions.filter(x=>String(x.id)!==b.dataset.del);save();renderAll()}else{b.dataset.c=1;b.textContent='Confirmar'}});
-function renderAll(){renderMetas();renderHist();renderLive()}
+$('hist').addEventListener('toggle',e=>{const d=e.target;if(!d.open||!d.dataset.ch)return;const x=db.sessions.find(x=>String(x.id)===d.dataset.ch);if(x)d.lastElementChild.innerHTML=chartHtml(x)},true);
+function renderAll(){renderMetas();renderHist();renderCmp();renderLive()}
+
+// ---------- gráfico do desempenho (pm = kcal gastas em cada minuto do treino)
+const fullMin=x=>Array.isArray(x.pm)?Math.min(x.pm.length,Math.floor(x.sec/60)):0;
+const hasChart=x=>fullMin(x)>=2;
+function chartHtml(x){
+if(!hasChart(x))return '';
+const v=x.pm.slice(0,fullMin(x)),n=v.length,top=Math.max(...v),pk=v.indexOf(top);
+if(!(top>0))return '';
+const W=320,H=170,L=26,R=8,T=26,B=22,st=[1,2,5,10,20,50].find(s=>top/s<=4)||100,mx=Math.ceil(top/st)*st;
+const X=i=>L+(i+.5)/n*(W-L-R),Y=k=>H-B-k/mx*(H-T-B),p=v.map((k,i)=>X(i).toFixed(1)+' '+Y(k).toFixed(1)).join('L');
+let g='';for(let k=0;k<=mx;k+=st)g+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${Y(k)}" y2="${Y(k)}"/><text x="${L-5}" y="${Y(k)+4}" text-anchor="end">${k}</text>`;
+const xs=[1,2,5,10,15,20,30,60].find(s=>n/s<=6)||120;for(let m=xs;m<=n;m+=xs)g+=`<text x="${X(m-1)}" y="${H-6}" text-anchor="middle">${m}</text>`;
+const an=pk<n*.25?'start':pk>n*.75?'end':'middle',rd=`Melhor momento: minuto ${pk+1}, com ${nf(top,1)} kcal/min`;
+let parts='';
+if(n>=6){const c=[0,Math.round(n/3),Math.round(2*n/3),n],a=[0,1,2].map(i=>v.slice(c[i],c[i+1]).reduce((s,k)=>s+k,0)/(c[i+1]-c[i])),b=a.indexOf(Math.max(...a));
+parts='<div class="parts">'+['Começo','Meio','Fim'].map((t,i)=>`<div class="${i===b?'on':''}"><span class="lab">${t}${i===b?' ★':''}</span><b>${nf(a[i],1)}</b></div>`).join('')+`</div><p class="note">Média de kcal/min em cada parte. ★ = onde você rendeu mais.</p>`}
+return `<div class="pc" data-v="${v.join()}" data-rd="${rd}"><p class="note">Calorias por minuto, do começo ao fim (minutos embaixo)</p><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${rd}">${g}<path class="ar" d="M${X(0)} ${Y(0)}L${p}L${X(n-1)} ${Y(0)}Z"/><path class="ln" d="M${p}"/><line class="cur" y1="${T}" y2="${H-B}" visibility="hidden"/><circle class="pt" cx="${X(pk)}" cy="${Y(top)}" r="5"/><text class="pk" x="${X(pk)}" y="${Y(top)-11}" text-anchor="${an}">minuto ${pk+1}</text></svg><p class="rd">${rd}</p>${parts}</div>`}
+const scrub=e=>{const s=e.target.closest?.('.pc svg');if(!s)return;const c=s.parentNode,v=c.dataset.v.split(','),r=s.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*320,i=Math.min(v.length-1,Math.max(0,Math.floor((x-26)/286*v.length))),l=s.querySelector('.cur'),q=26+(i+.5)/v.length*286;
+l.setAttribute('x1',q);l.setAttribute('x2',q);l.setAttribute('visibility','visible');c.querySelector('.rd').textContent=`Minuto ${i+1}: ${nf(+v[i],1)} kcal/min`};
+document.addEventListener('pointermove',scrub);document.addEventListener('pointerdown',scrub);
+document.addEventListener('pointerout',e=>{const s=e.target.closest?.('.pc svg');if(!s||s.contains(e.relatedTarget))return;s.querySelector('.cur').setAttribute('visibility','hidden');s.parentNode.querySelector('.rd').textContent=s.parentNode.dataset.rd});
+let liveN=-1;
+function renderLiveChart(){const n=Math.floor(ses.sec/60);if(n===liveN)return;liveN=n;const h=chartHtml(ses);$('liveBox').hidden=!h;$('liveBox').innerHTML=h?'<h2 style="margin-top:0">Seu desempenho até agora</h2>'+h:''}
+
+// ---------- comparativo: tempo para chegar à mesma quantidade de calorias
+// Devolve {s: segundos, est: true se for estimativa} ou null se o treino não chegou lá.
+function timeTo(x,K){
+if(!(x.kcal>0)||x.kcal<K*.99)return null;
+if(Array.isArray(x.pm)){let a=0;for(let i=0;i<x.pm.length;i++){const k=x.pm[i];if(k>0&&a+k>=K)return{s:i*60+(K-a)/k*Math.min(60,Math.max(1,x.sec-i*60)),est:false};a+=k}}
+return{s:x.sec*Math.min(1,K/x.kcal),est:x.kcal>K*1.02}}
+const steps=()=>{const m=Math.max(0,...db.sessions.map(x=>x.kcal))/.99,o=new Set([db.goals.kcal]);for(let k=50;k<=m;k+=k<300?50:100)o.add(k);return[...o].filter(K=>db.sessions.filter(x=>timeTo(x,K)).length>1).sort((a,b)=>a-b)};
+let cmpK=null;
+function compare(K){
+const o=steps(),l=db.sessions[db.sessions.length-1];
+if(!o.includes(K))K=o.filter(k=>timeTo(l,k)).pop()||o[o.length-1];
+if(!K)return null;
+const L=db.sessions.map(x=>({x,...timeTo(x,K)})).filter(r=>r.s!=null).slice(-10);
+return{K,o,L,cur:L[L.length-1],old:L[L.length-2]}}
+const dur=s=>{s=Math.round(s);const m=Math.floor(s/60),r=s%60;return[m?m+' min':'',r||!m?r+' s':''].filter(Boolean).join(' ')};
+const longDur=s=>{const m=Math.floor(s/60),r=s%60;return[m?m+(m>1?' minutos':' minuto'):'',r?r+(r>1?' segundos':' segundo'):''].filter(Boolean).join(' e ')};
+const when=d=>{const t=new Date(),y=new Date();y.setDate(y.getDate()-1);return d===ds(t)?'hoje':d===ds(y)?'ontem':'em '+d.split('-').reverse().slice(0,2).join('/')};
+const rnd=(r,e)=>e?Math.round(r.s/60)*60:Math.round(r.s);
+const diffTxt=d=>d?longDur(Math.abs(d))+(d>0?' mais rápido':' mais lento'):'mesmo tempo';
+function cmpHtml(c){
+const e=c.cur.est||c.old.est,a=rnd(c.cur,e),b=rnd(c.old,e),q=r=>r.est?'cerca de ':'';
+return `<p class="win">${e&&a!==b?'Cerca de ':''}${diffTxt(b-a)}</p><p>${nf(c.K)} kcal em ${q(c.cur)}<b>${dur(a)}</b> ${when(c.cur.x.date)}, contra ${q(c.old)}<b>${dur(b)}</b> no treino anterior (${when(c.old.x.date)}).</p>`}
+function renderCmp(){
+const c=compare(cmpK);$('cmpSel').hidden=!c;
+if(!c){$('cmpOut').innerHTML='<p class="lab">Aparece quando você tiver dois treinos que chegaram à mesma quantidade de calorias.</p>';return}
+$('cmpK').innerHTML=c.o.map(k=>`<option value="${k}"${k===c.K?' selected':''}>${nf(k)} kcal</option>`).join('');
+const mx=Math.max(...c.L.map(r=>r.s)),mn=Math.min(...c.L.map(r=>r.s)),e=c.L.some(r=>r.est);
+let ev='';
+if(c.L.length>2){const f=c.L[0],ee=f.est||c.cur.est,d=rnd(f,ee)-rnd(c.cur,ee);
+ev=`<h2>Evolução</h2><p>Do primeiro ao último destes ${c.L.length} treinos: <b>${ee&&d?'cerca de ':''}${diffTxt(d)}</b>.</p>`}
+$('cmpOut').innerHTML=cmpHtml(c)+ev+`<div class="ev">${c.L.map(r=>`<span>${esc(r.x.date.split('-').reverse().slice(0,2).join('/'))}</span><i class="${r.s===mn?'best':''}" style="width:${r.s/mx*100}%"></i><b>${r.est?'≈ ':''}${dur(rnd(r,r.est))}${r.s===mn?' ★':''}</b>`).join('')}</div><p class="note">Barra mais curta = mais rápido. ★ = seu melhor tempo.${e?' ≈ = estimativa pelo ritmo médio, porque aquele treino passou dessa quantidade e não tem o registro minuto a minuto.':''}</p>`}
+$('cmpK').addEventListener('change',()=>{cmpK=+$('cmpK').value;renderCmp()});
 
 // ---------- eventos
 const tabs=['treino','metas','hist'];
